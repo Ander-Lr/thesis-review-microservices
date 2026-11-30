@@ -1,0 +1,42 @@
+# Material privado del curso
+context/
+instructions/
+
+# Asistentes de IA
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.cursor/
+.cursorrules
+.github/copilot-instructions.md
+.aider*
+
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+claves/
+
+# Dependencias y compilados
+node_modules/
+dist/
+target/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Pruebas y datos locales
+.pytest_cache/
+*.db
+almacen/
+coverage/
+
+# Editor y sistema
+.idea/
+.vscode/
+*.log
+.DS_Store
