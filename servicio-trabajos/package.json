@@ -1,0 +1,22 @@
+{
+  "name": "servicio-trabajos",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun run index.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger-ui": "^6.1.5",
+    "amqplib": "^0.10.9",
+    "fastify": "^5.12.8",
+    "graphql": "^16.11.0",
+    "jose": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.7",
+    "@types/bun": "^1.4.4"
+  }
+}
