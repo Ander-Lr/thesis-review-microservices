@@ -1,0 +1,148 @@
+openapi: 3.0.3
+info:
+  title: Servicio Trabajos
+  version: "1.0"
+  description: Trabajos de integración curricular, asignaciones y ciclo de vida
+servers:
+  - url: /api
+security:
+  - bearer: []
+paths:
+  /trabajos:
+    get:
+      summary: Listar trabajos visibles para el usuario
+      parameters:
+        - { name: estado, in: query, schema: { type: string } }
+        - { name: titulo, in: query, schema: { type: string } }
+        - { name: periodo, in: query, schema: { type: string } }
+        - { name: estudiante, in: query, schema: { type: string } }
+        - { name: tutor, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Lista de trabajos, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Trabajo" } } } } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Crear el trabajo al aprobarse el perfil
+      description: Solo director de carrera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, periodo, estudiantes]
+              properties:
+                titulo: { type: string, minLength: 10, maxLength: 300 }
+                periodo: { type: string, example: "2026 II" }
+                nrc: { type: string }
+                estudiantes: { type: array, minItems: 1, maxItems: 2, items: { type: integer } }
+      responses:
+        "201": { description: Trabajo creado, content: { application/json: { schema: { $ref: "#/components/schemas/Trabajo" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /trabajos/graphql:
+    post:
+      summary: Búsqueda de trabajos con GraphQL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, example: "{ trabajos(estado: \"en_desarrollo\") { id titulo tutor { nombre } } }" }
+                variables: { type: object }
+      responses:
+        "200": { description: Resultado GraphQL }
+  /trabajos/{id}:
+    get:
+      summary: Detalle del trabajo con los roles del usuario y los siguientes estados posibles
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Trabajo, content: { application/json: { schema: { $ref: "#/components/schemas/Trabajo" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /trabajos/{id}/participantes:
+    get:
+      summary: Participantes y roles del usuario, usado por otros microservicios
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Participantes }
+  /trabajos/{id}/asignaciones:
+    get:
+      summary: Historial de asignaciones
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Historial }
+    post:
+      summary: Asignar tutor, revisor oponente o miembro del tribunal
+      description: Solo director de carrera. La asignación anterior del mismo rol queda en el historial
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rol, docente_id]
+              properties:
+                rol: { type: string, enum: [tutor, oponente, tribunal] }
+                docente_id: { type: integer }
+      responses:
+        "201": { description: Asignación registrada }
+        "400": { $ref: "#/components/responses/Error" }
+  /trabajos/{id}/transiciones:
+    get:
+      summary: Historial de cambios de estado
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Historial }
+    post:
+      summary: Cambiar el estado del trabajo
+      description: Solo el rol autorizado por la máquina de estados puede ejecutar cada transición
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hacia]
+              properties:
+                hacia: { $ref: "#/components/schemas/Estado" }
+                motivo: { type: string }
+      responses:
+        "200": { description: Estado cambiado }
+        "409": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { type: object, properties: { mensaje: { type: string } } } } }
+  schemas:
+    Estado:
+      type: string
+      enum: [perfil_aprobado, en_desarrollo, en_revision_tutor, version_final, revision_oponente, sustentacion_programada, calificado, expediente_enviado, publicado]
+    Persona:
+      type: object
+      properties: { id: { type: integer }, nombre: { type: string }, correo: { type: string } }
+    Trabajo:
+      type: object
+      properties:
+        id: { type: integer }
+        titulo: { type: string }
+        carrera_id: { type: integer }
+        periodo: { type: string }
+        nrc: { type: string }
+        estado: { $ref: "#/components/schemas/Estado" }
+        estudiantes: { type: array, items: { $ref: "#/components/schemas/Persona" } }
+        asignaciones:
+          type: array
+          items:
+            type: object
+            properties: { rol: { type: string }, docente_id: { type: integer }, docente_nombre: { type: string } }
