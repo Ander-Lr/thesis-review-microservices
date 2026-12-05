@@ -1,0 +1,14 @@
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+SQLAlchemy==2.1.10
+psycopg[binary]
+pyjwt[crypto]
+cryptography
+python-dotenv
+python-multipart
+pika
+python-docx
+reportlab
+httpx
+pytest
