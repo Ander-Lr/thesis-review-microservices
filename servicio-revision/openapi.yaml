@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: Servicio Revisión
+  version: "1.0"
+  description: Observaciones ancladas al texto, hilos de respuesta, propuestas de cambio y dictámenes
+servers:
+  - url: /api
+security:
+  - bearer: []
+paths:
+  /revisiones/observaciones:
+    get:
+      summary: Observaciones de un trabajo visibles para el usuario
+      parameters:
+        - { name: trabajo_id, in: query, required: true, schema: { type: integer } }
+        - { name: version_id, in: query, schema: { type: integer } }
+        - { name: estado, in: query, schema: { type: string, enum: [abierta, atendida, verificada, reabierta] } }
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Observacion" } } } } }
+    post:
+      summary: Crear una observación anclada a un fragmento
+      description: Solo tutor u oponente. Con visibilidad docentes funciona como canal privado entre ambos
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NuevaObservacion" } } }
+      responses:
+        "201": { description: Observación creada }
+        "403": { $ref: "#/components/responses/Error" }
+  /revisiones/observaciones/{id}/respuestas:
+    post:
+      summary: Responder en el hilo de la observación
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [texto], properties: { texto: { type: string } } } } }
+      responses:
+        "201": { description: Respuesta agregada }
+  /revisiones/observaciones/{id}/estado:
+    patch:
+      summary: Cambiar el estado de la observación
+      description: El estudiante la marca atendida indicando la versión y el docente la verifica o la reabre
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [atendida, verificada, reabierta] }
+                version_numero: { type: integer }
+      responses:
+        "200": { description: Estado cambiado }
+        "409": { $ref: "#/components/responses/Error" }
+  /revisiones/observaciones/{id}/propuesta:
+    patch:
+      summary: El estudiante acepta o rechaza el cambio propuesto
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [aceptada, rechazada] } } } } }
+      responses:
+        "200": { description: Decisión registrada }
+  /revisiones/dictamenes:
+    get:
+      summary: Dictámenes de un trabajo
+      parameters: [{ name: trabajo_id, in: query, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Cerrar la ronda de revisión con un dictamen
+      description: Para aprobar no deben quedar observaciones críticas o mayores sin verificar y el tutor debe completar la lista de verificación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trabajo_id, version_id, version_numero, resultado, comentario]
+              properties:
+                trabajo_id: { type: integer }
+                version_id: { type: integer }
+                version_numero: { type: integer }
+                resultado: { type: string, enum: [aprobado, aprobado_con_cambios_menores, requiere_cambios] }
+                comentario: { type: string }
+                lista_verificacion:
+                  type: object
+                  properties: { formato: { type: boolean }, citacion: { type: boolean }, etica: { type: boolean } }
+      responses:
+        "201": { description: Dictamen emitido, publica el evento dictamen.emitido }
+        "409": { $ref: "#/components/responses/Error" }
+  /revisiones/dictamenes/{id}/informe:
+    get:
+      summary: Informe de revisión en HTML imprimible
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Informe, content: { text/html: {} } }
+  /revisiones/pendientes:
+    get:
+      summary: Bandeja del docente con observaciones por verificar
+      responses:
+        "200": { description: Pendientes por trabajo }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { type: object, properties: { mensaje: { type: string } } } } }
+  schemas:
+    NuevaObservacion:
+      type: object
+      required: [trabajo_id, version_id, version_numero, ancla, tipo, severidad, descripcion]
+      properties:
+        trabajo_id: { type: integer }
+        version_id: { type: integer }
+        version_numero: { type: integer }
+        ancla:
+          type: object
+          required: [tipo]
+          properties:
+            tipo: { type: string, enum: [texto, pagina, linea] }
+            parrafo: { type: integer }
+            texto: { type: string }
+            pagina: { type: integer }
+            linea: { type: integer }
+            archivo: { type: string }
+        tipo: { type: string, enum: [forma, contenido, metodologia, citacion, redaccion, etica] }
+        severidad: { type: string, enum: [critica, mayor, menor, sugerencia] }
+        descripcion: { type: string }
+        visibilidad: { type: string, enum: [todos, docentes] }
+        propuesta: { type: object, properties: { original: { type: string }, sugerido: { type: string } } }
+    Observacion:
+      allOf:
+        - $ref: "#/components/schemas/NuevaObservacion"
+        - type: object
+          properties:
+            _id: { type: string }
+            estado: { type: string }
+            respuestas: { type: array, items: { type: object } }
+            historial: { type: array, items: { type: object } }
