@@ -1,0 +1,7 @@
+__pycache__
+venv
+.env
+claves
+prueba_claves
+*.db
+.pytest_cache
