@@ -1,0 +1,262 @@
+# Sistema de revisión de tesis ESPE en microservicios
+# Redes separadas por capa
+#   frontera   navegador, frontend y API Gateway
+#   servicios  API Gateway y microservicios
+#   datos      microservicios, bases de datos y RabbitMQ
+# El navegador nunca llega a un microservicio ni a una base de datos
+
+# Opciones de seguridad comunes para los contenedores de la aplicación
+x-endurecido: &endurecido
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+x-jwks: &jwks
+  JWKS_URL: http://servicio-identidad:8000/api/auth/jwks
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+
+name: tesis-espe
+
+services:
+
+  # Infraestructura
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_CLAVE}
+      IDENTIDAD_DB_CLAVE: ${IDENTIDAD_DB_CLAVE}
+      ACADEMICO_DB_CLAVE: ${ACADEMICO_DB_CLAVE}
+      TRABAJOS_DB_CLAVE: ${TRABAJOS_DB_CLAVE}
+      DOCUMENTOS_DB_CLAVE: ${DOCUMENTOS_DB_CLAVE}
+      NOTIFICACIONES_DB_CLAVE: ${NOTIFICACIONES_DB_CLAVE}
+      AUDITORIA_DB_CLAVE: ${AUDITORIA_DB_CLAVE}
+    volumes:
+      - postgres_datos:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    networks: [datos]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_CLAVE}
+      REVISION_DB_CLAVE: ${REVISION_DB_CLAVE}
+    volumes:
+      - mongo_datos:/data/db
+      - ./infra/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    networks: [datos]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: tesis
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_CLAVE}
+    volumes:
+      - rabbitmq_datos:/var/lib/rabbitmq
+    # Consola de administración solo para desarrollo
+    ports:
+      - "127.0.0.1:15673:15672"
+    networks: [datos]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  # Simula el correo institucional y muestra los mensajes en una bandeja web
+  correo:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks: [datos]
+    restart: unless-stopped
+
+  # Microservicios
+
+  servicio-identidad:
+    <<: *endurecido
+    build: ./servicio-identidad
+    environment:
+      DATABASE_URL: postgresql+psycopg://identidad:${IDENTIDAD_DB_CLAVE}@postgres:5432/identidad
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      IDP_CLAVE_DEMO: ${IDP_CLAVE_DEMO}
+      IDP_OTP_DEMO: ${IDP_OTP_DEMO}
+      RUTA_CLAVE_PRIVADA: /app/claves/privada.pem
+    volumes:
+      - identidad_claves:/app/claves
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  servicio-academico:
+    <<: *endurecido
+    build: ./servicio-academico
+    environment:
+      <<: *jwks
+      DATABASE_URL: postgresql+psycopg://academico:${ACADEMICO_DB_CLAVE}@postgres:5432/academico
+    depends_on:
+      postgres: { condition: service_healthy }
+      servicio-identidad: { condition: service_started }
+    networks: [servicios, datos]
+
+  servicio-trabajos:
+    <<: *endurecido
+    build: ./servicio-trabajos
+    environment:
+      <<: *jwks
+      DATABASE_URL: postgres://trabajos:${TRABAJOS_DB_CLAVE}@postgres:5432/trabajos
+      RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672
+      IDENTIDAD_URL: http://servicio-identidad:8000
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  servicio-documentos:
+    <<: *endurecido
+    build: ./servicio-documentos
+    environment: &documentos
+      <<: *jwks
+      DATABASE_URL: postgresql+psycopg://documentos:${DOCUMENTOS_DB_CLAVE}@postgres:5432/documentos
+      RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672/
+      TRABAJOS_URL: http://servicio-trabajos:3000
+      ACADEMICO_URL: http://servicio-academico:8000
+      ALMACEN: /app/almacen
+      CLAVE_CIFRADO: ${CLAVE_CIFRADO}
+    volumes:
+      - documentos_almacen:/app/almacen
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  # Procesador de documentos aislado
+  # Sin acceso a la red de servicios, con límites de memoria, CPU y procesos
+  # Se puede escalar con docker compose up --scale procesador-documentos=3
+  procesador-documentos:
+    <<: *endurecido
+    build: ./servicio-documentos
+    command: ["python", "worker.py"]
+    environment: *documentos
+    volumes:
+      - documentos_almacen:/app/almacen
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      servicio-documentos: { condition: service_started }
+    networks: [datos]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 64
+
+  servicio-revision:
+    <<: *endurecido
+    build: ./servicio-revision
+    environment:
+      <<: *jwks
+      MONGODB_URL: mongodb://revision:${REVISION_DB_CLAVE}@mongodb:27017/revision
+      RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672
+      TRABAJOS_URL: http://servicio-trabajos:3000
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  servicio-notificaciones:
+    <<: *endurecido
+    build: ./servicio-notificaciones
+    environment:
+      <<: *jwks
+      DATABASE_URL: postgres://notificaciones:${NOTIFICACIONES_DB_CLAVE}@postgres:5432/notificaciones
+      RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672
+      SMTP_HOST: correo
+      SMTP_PORT: 1025
+      CORREO_REMITENTE: tesis@espe.edu.ec
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  servicio-auditoria:
+    <<: *endurecido
+    build: ./servicio-auditoria
+    environment:
+      <<: *jwks
+      DATABASE_URL: postgresql+psycopg://auditoria:${AUDITORIA_DB_CLAVE}@postgres:5432/auditoria
+      RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    networks: [servicios, datos]
+
+  # Entrada
+
+  api-gateway:
+    <<: *endurecido
+    build: ./api-gateway
+    environment:
+      SERVER_PORT: 8080
+      JWKS_URL: http://servicio-identidad:8000/api/auth/jwks
+      IDENTIDAD_URL: http://servicio-identidad:8000
+      ACADEMICO_URL: http://servicio-academico:8000
+      TRABAJOS_URL: http://servicio-trabajos:3000
+      DOCUMENTOS_URL: http://servicio-documentos:8000
+      REVISION_URL: http://servicio-revision:3000
+      NOTIFICACIONES_URL: http://servicio-notificaciones:3000
+      AUDITORIA_URL: http://servicio-auditoria:8000
+      LIMITE_SOLICITUDES_MINUTO: 300
+    # Único punto de entrada a la API
+    ports:
+      - "8080:8080"
+    depends_on:
+      - servicio-identidad
+      - servicio-academico
+      - servicio-trabajos
+      - servicio-documentos
+      - servicio-revision
+      - servicio-notificaciones
+      - servicio-auditoria
+    networks: [frontera, servicios]
+
+  frontend:
+    build: ./frontend
+    init: true
+    restart: unless-stopped
+    ports:
+      - "3090:80"
+    depends_on:
+      - api-gateway
+    networks: [frontera]
+
+volumes:
+  postgres_datos:
+  mongo_datos:
+  rabbitmq_datos:
+  identidad_claves:
+  documentos_almacen:
+
+networks:
+  frontera:
+  servicios:
+  datos:
