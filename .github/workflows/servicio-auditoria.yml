@@ -36,6 +36,9 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+      # Docker exige el nombre de la imagen en minusculas
+      - id: nombre
+        run: echo "dueno=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -45,4 +48,4 @@ jobs:
         with:
           context: servicio-auditoria
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/servicio-auditoria:${{ github.sha }}
+          tags: ghcr.io/${{ steps.nombre.outputs.dueno }}/servicio-auditoria:${{ github.sha }}
