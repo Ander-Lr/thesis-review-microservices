@@ -3,6 +3,7 @@
 name: servicio-revision
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["servicio-revision/**", ".github/workflows/servicio-revision.yml"]

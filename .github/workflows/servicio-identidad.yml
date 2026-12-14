@@ -3,6 +3,7 @@
 name: servicio-identidad
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["servicio-identidad/**", ".github/workflows/servicio-identidad.yml"]

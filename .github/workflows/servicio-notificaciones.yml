@@ -3,6 +3,7 @@
 name: servicio-notificaciones
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["servicio-notificaciones/**", ".github/workflows/servicio-notificaciones.yml"]

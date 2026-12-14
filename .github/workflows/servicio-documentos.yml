@@ -3,6 +3,7 @@
 name: servicio-documentos
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["servicio-documentos/**", "ejemplos/**", ".github/workflows/servicio-documentos.yml"]

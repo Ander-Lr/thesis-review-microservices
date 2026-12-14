@@ -3,6 +3,7 @@
 name: servicio-auditoria
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["servicio-auditoria/**", ".github/workflows/servicio-auditoria.yml"]
