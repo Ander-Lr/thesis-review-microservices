@@ -1,0 +1,114 @@
+# Ajustes de produccion para EC2
+# Se usa junto con el archivo base
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Que cambia respecto al archivo base
+#   1. Usa las imagenes de GHCR en lugar de construirlas en el servidor
+#   2. Publica solo el puerto 80. El gateway queda en localhost
+#   3. Pone un tope de memoria a cada contenedor para que ninguno tumbe la instancia
+#   4. Rota los logs para que no llenen el disco
+#
+# VERSION es el commit con el que el CI etiqueto las imagenes
+# Si solo cambia un servicio se agrega su variable en .env, por ejemplo
+#   VERSION_TRABAJOS=<sha del commit nuevo>
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+
+  # Infraestructura
+
+  postgres:
+    <<: *logs
+    mem_limit: 768m
+
+  mongodb:
+    <<: *logs
+    # Sin este limite Mongo reserva para cache cerca de la mitad de la RAM
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    mem_limit: 1g
+
+  rabbitmq:
+    <<: *logs
+    mem_limit: 640m
+
+  correo:
+    <<: *logs
+    mem_limit: 128m
+
+  # Microservicios
+
+  servicio-identidad:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-identidad:${VERSION_IDENTIDAD:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 256m
+
+  servicio-academico:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-academico:${VERSION_ACADEMICO:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 256m
+
+  servicio-trabajos:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-trabajos:${VERSION_TRABAJOS:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 384m
+
+  # Recibe archivos de hasta 50 MB, por eso tiene mas margen
+  servicio-documentos:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-documentos:${VERSION_DOCUMENTOS:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 768m
+
+  # Conserva el limite de 1 GB y 1 CPU del archivo base
+  procesador-documentos:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-documentos:${VERSION_DOCUMENTOS:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+
+  servicio-revision:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-revision:${VERSION_REVISION:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 384m
+
+  servicio-notificaciones:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-notificaciones:${VERSION_NOTIFICACIONES:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 256m
+
+  servicio-auditoria:
+    <<: *logs
+    image: ghcr.io/ander-lr/servicio-auditoria:${VERSION_AUDITORIA:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    mem_limit: 256m
+
+  # Entrada
+
+  api-gateway:
+    <<: *logs
+    image: ghcr.io/ander-lr/api-gateway:${VERSION_GATEWAY:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    environment:
+      # Java usa hasta el 60 % de los 768 MB del contenedor
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60"
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    mem_limit: 768m
+
+  frontend:
+    <<: *logs
+    image: ghcr.io/ander-lr/frontend:${VERSION_FRONTEND:-${VERSION:?Falta VERSION en .env}}
+    build: !reset null
+    ports: !override
+      - "80:80"
+    mem_limit: 128m
