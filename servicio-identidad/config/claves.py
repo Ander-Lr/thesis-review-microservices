@@ -14,6 +14,9 @@ KID = "identidad-1"
 EMISOR = "servicio-identidad"
 AUDIENCIA = "sistema-tesis"
 MINUTOS = int(os.getenv("TOKEN_MINUTOS", "60"))
+# El desafío del segundo paso usa otra audiencia, así no sirve como token de acceso
+AUDIENCIA_DESAFIO = "sistema-tesis-segundo-factor"
+MINUTOS_DESAFIO = 5
 
 
 def _cargar_o_crear():
@@ -42,7 +45,7 @@ def jwks():
     return {"keys": [jwk]}
 
 
-def emitir_token(usuario, carrera_id, roles):
+def emitir_token(usuario, carrera_id, roles, vence=None):
     ahora = datetime.now(timezone.utc)
     datos = {
         "sub": str(usuario.id),
@@ -53,9 +56,20 @@ def emitir_token(usuario, carrera_id, roles):
         "iss": EMISOR,
         "aud": AUDIENCIA,
         "iat": ahora,
-        "exp": ahora + timedelta(minutes=MINUTOS),
+        "exp": vence or ahora + timedelta(minutes=MINUTOS),
     }
     return jwt.encode(datos, CLAVE_PRIVADA, algorithm="RS256", headers={"kid": KID})
+
+
+def emitir_desafio(usuario):
+    ahora = datetime.now(timezone.utc)
+    datos = {"sub": str(usuario.id), "iss": EMISOR, "aud": AUDIENCIA_DESAFIO, "iat": ahora,
+             "exp": ahora + timedelta(minutes=MINUTOS_DESAFIO)}
+    return jwt.encode(datos, CLAVE_PRIVADA, algorithm="RS256", headers={"kid": KID})
+
+
+def leer_desafio(desafio):
+    return jwt.decode(desafio, CLAVE_PUBLICA, algorithms=["RS256"], audience=AUDIENCIA_DESAFIO, issuer=EMISOR)
 
 
 def leer_token(token):

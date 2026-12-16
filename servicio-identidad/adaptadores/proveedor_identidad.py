@@ -7,12 +7,13 @@ import os
 import time
 
 CLAVE_DEMO = os.getenv("IDP_CLAVE_DEMO", "Espe2026")
-OTP_DEMO = os.getenv("IDP_OTP_DEMO", "123456")
 DOMINIO = "@espe.edu.ec"
 MAX_INTENTOS = 5
 BLOQUEO_SEGUNDOS = 900
 
 # Intentos fallidos por correo para frenar ataques de fuerza bruta
+# Cuenta tanto contraseñas como códigos de verificación incorrectos
+# shortcut: vive en memoria del proceso, pasar a Redis si se ejecuta más de una réplica
 _intentos = {}
 
 
@@ -20,7 +21,7 @@ class ErrorAutenticacion(Exception):
     pass
 
 
-def _registrar_fallo(correo):
+def registrar_fallo(correo):
     registro = _intentos.setdefault(correo, {"fallos": 0, "bloqueado_hasta": 0})
     registro["fallos"] += 1
     if registro["fallos"] >= MAX_INTENTOS:
@@ -28,23 +29,20 @@ def _registrar_fallo(correo):
         registro["fallos"] = 0
 
 
-def autenticar(correo, clave, codigo_otp, requiere_segundo_factor):
-    if not correo.endswith(DOMINIO):
-        raise ErrorAutenticacion("Use su cuenta institucional")
-
+def comprobar_bloqueo(correo):
     registro = _intentos.get(correo)
     if registro and registro["bloqueado_hasta"] > time.time():
         raise ErrorAutenticacion("Cuenta bloqueada por intentos fallidos, intente en 15 minutos")
 
-    if not hmac.compare_digest(clave.encode(), CLAVE_DEMO.encode()):
-        _registrar_fallo(correo)
-        raise ErrorAutenticacion("Credenciales incorrectas")
 
-    if requiere_segundo_factor:
-        if not codigo_otp:
-            raise ErrorAutenticacion("Ingrese el código de segundo factor")
-        if not hmac.compare_digest(codigo_otp.encode(), OTP_DEMO.encode()):
-            _registrar_fallo(correo)
-            raise ErrorAutenticacion("Código de segundo factor incorrecto")
-
+def limpiar_intentos(correo):
     _intentos.pop(correo, None)
+
+
+def autenticar(correo, clave):
+    if not correo.endswith(DOMINIO):
+        raise ErrorAutenticacion("Use su cuenta institucional @espe.edu.ec")
+    comprobar_bloqueo(correo)
+    if not hmac.compare_digest(clave.encode(), CLAVE_DEMO.encode()):
+        registrar_fallo(correo)
+        raise ErrorAutenticacion("Correo o contraseña incorrectos")

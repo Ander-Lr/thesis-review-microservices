@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from config.database import obtener_db
+from controllers import auth_controller
 from models.usuario import AsignacionRol, Usuario
 from router.seguridad import requiere_roles, usuario_actual
 from schemas.auth import RolEntrada, RolSalida, UsuarioSalida
@@ -49,3 +50,12 @@ def retirar_rol(rol_id: int, usuario=Depends(requiere_roles("administrador")), d
     asignacion.activo = False
     db.commit()
     return {"mensaje": "Rol retirado"}
+
+
+# Para quien perdió su teléfono: al volver a ingresar se le pide configurar la app otra vez
+@router.delete("/usuarios/{usuario_id}/segundo-factor")
+def reiniciar_segundo_factor(usuario_id: int, usuario=Depends(requiere_roles("administrador")),
+                             db: Session = Depends(obtener_db)):
+    if not auth_controller.reiniciar_segundo_factor(db, usuario_id):
+        raise HTTPException(status_code=404, detail="El usuario no tiene verificación en dos pasos")
+    return {"mensaje": "Verificación en dos pasos reiniciada"}

@@ -5,6 +5,7 @@ SQLAlchemy==2.1.10
 psycopg[binary]
 pyjwt[crypto]
 cryptography
+segno==1.6.6
 python-dotenv
 pytest
 httpx
