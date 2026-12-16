@@ -1,8 +1,12 @@
 # Prueba de punta a punta del flujo de revision a traves del API Gateway
 # Uso   python pruebas/flujo_completo.py
 # Requiere el sistema levantado con docker compose y los archivos de la carpeta ejemplos
+import base64
+import hashlib
+import hmac
 import json
 import os
+import struct
 import sys
 import time
 import urllib.error
@@ -50,8 +54,31 @@ def comprobar(descripcion, condicion, detalle=""):
         fallos += 1
 
 
-def sesion(correo, carrera_id, otp=True):
-    _, r = llamar("POST", "/auth/login", datos={"correo": correo, "clave": "Espe2026", "codigo_otp": "123456" if otp else None})
+# Secreto TOTP de cada cuenta de personal y último paso usado, porque un código no se puede reutilizar
+secretos = {}
+ultimo_paso = {}
+
+
+def codigo_totp(correo):
+    actual = int(time.time() // 30)
+    paso = max(actual - 1, ultimo_paso.get(correo, -1) + 1)
+    if paso > actual + 1:
+        time.sleep(30 - time.time() % 30 + 1)
+        return codigo_totp(correo)
+    ultimo_paso[correo] = paso
+    resumen = hmac.new(base64.b32decode(secretos[correo]), struct.pack(">Q", paso), hashlib.sha1).digest()
+    inicio = resumen[-1] & 0x0F
+    return str((struct.unpack(">I", resumen[inicio:inicio + 4])[0] & 0x7FFFFFFF) % 1000000).zfill(6)
+
+
+def sesion(correo, carrera_id):
+    _, r = llamar("POST", "/auth/login", datos={"correo": correo, "clave": "Espe2026"})
+    if r.get("requiere_segundo_factor"):
+        _, r = llamar("POST", "/auth/login/segundo-factor", datos={"desafio": r["desafio"], "codigo": codigo_totp(correo)})
+    elif r.get("debe_activar_segundo_factor"):
+        _, config = llamar("POST", "/auth/segundo-factor/configurar", r["token"])
+        secretos[correo] = config["secreto"]
+        llamar("POST", "/auth/segundo-factor/activar", r["token"], {"codigo": codigo_totp(correo)})
     _, r = llamar("POST", "/auth/contexto", r["token"], {"carrera_id": carrera_id})
     return r["token"]
 
@@ -99,8 +126,8 @@ comprobar("Docente sin segundo factor es rechazado", codigo == 401)
 director = sesion("dsalazar@espe.edu.ec", 1)
 tutor = sesion("cvega@espe.edu.ec", 1)
 oponente = sesion("rmora@espe.edu.ec", 1)
-estudiante = sesion("atorres@espe.edu.ec", 1, otp=False)
-companero = sesion("lparedes@espe.edu.ec", 1, otp=False)
+estudiante = sesion("atorres@espe.edu.ec", 1)
+companero = sesion("lparedes@espe.edu.ec", 1)
 _, estudiantes = llamar("GET", "/usuarios?tipo=estudiante", director)
 _, docentes = llamar("GET", "/usuarios?tipo=docente", director)
 id_de = {p["correo"]: p["id"] for p in estudiantes + docentes}
