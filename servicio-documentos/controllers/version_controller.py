@@ -49,6 +49,15 @@ def ruta_pdf(version: Version):
     return f"{version.trabajo_id}/v{version.numero}_{version.sha256[:12]}.pdf.enc"
 
 
+def ruta_figura(version: Version, numero: int):
+    return f"{version.trabajo_id}/v{version.numero}_{version.sha256[:12]}_figura{numero}.png.enc"
+
+
+# La huella de la imagen entra en la comparación para notar cuando cambió la figura y no su título
+def _texto_comparable(bloque):
+    return f"{bloque['texto']} [imagen {bloque['huella'][:6]}]" if bloque.get("huella") else bloque["texto"]
+
+
 def listar(db: Session, trabajo_id):
     return db.query(Version).filter(Version.trabajo_id == trabajo_id).order_by(Version.numero.desc()).all()
 
@@ -83,8 +92,8 @@ def verificar_integridad(version: Version):
 
 # Compara parrafo por parrafo y dentro de los parrafos cambiados palabra por palabra
 def comparar(anterior: Version, nueva: Version):
-    a = [p["texto"] for p in json.loads(anterior.texto)]
-    b = [p["texto"] for p in json.loads(nueva.texto)]
+    a = [_texto_comparable(p) for p in json.loads(anterior.texto)]
+    b = [_texto_comparable(p) for p in json.loads(nueva.texto)]
     cambios = []
     for operacion, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if operacion == "equal":

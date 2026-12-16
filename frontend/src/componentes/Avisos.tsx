@@ -1,24 +1,34 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import { sileo, Toaster } from 'sileo';
 
-type Aviso = { id: number; texto: string; tipo: 'exito' | 'error' };
-const Contexto = createContext<(texto: string, tipo?: Aviso['tipo']) => void>(() => {});
+type Tipo = 'exito' | 'error' | 'advertencia' | 'info';
 
-// Mensajes breves de confirmación o error en la esquina de la pantalla
+// Un solo Toaster de Sileo para toda la aplicación
 export function ProveedorAvisos({ children }: { children: ReactNode }) {
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
-  const avisar = useCallback((texto: string, tipo: Aviso['tipo'] = 'exito') => {
-    const id = Date.now() + Math.random();
-    setAvisos((lista) => [...lista, { id, texto, tipo }]);
-    setTimeout(() => setAvisos((lista) => lista.filter((a) => a.id !== id)), 5000);
-  }, []);
   return (
-    <Contexto.Provider value={avisar}>
+    <>
       {children}
-      <div className="avisos" role="status" aria-live="polite">
-        {avisos.map((a) => <div key={a.id} className={`aviso aviso--${a.tipo}`}>{a.texto}</div>)}
-      </div>
-    </Contexto.Provider>
+      <Toaster position="top-right" offset={{ top: 76, right: 16 }} />
+    </>
   );
 }
 
-export const useAvisos = () => useContext(Contexto);
+const TITULOS: Record<Exclude<Tipo, 'exito'>, string> = {
+  error: 'No se pudo completar',
+  advertencia: 'Atención',
+  info: 'Información',
+};
+
+// Misma firma que antes: avisar(texto, tipo). Las páginas no cambian.
+export function useAvisos() {
+  return useCallback((texto: string, tipo: Tipo = 'exito') => {
+    if (tipo === 'exito') {
+      sileo.success({ title: texto });
+      return;
+    }
+    const opciones = { title: TITULOS[tipo], description: texto, duration: 6000 };
+    if (tipo === 'error') sileo.error(opciones);
+    else if (tipo === 'advertencia') sileo.warning(opciones);
+    else sileo.info(opciones);
+  }, []);
+}

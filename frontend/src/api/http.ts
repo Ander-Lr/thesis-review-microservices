@@ -77,6 +77,7 @@ export const http = {
   post: <T>(ruta: string, cuerpo?: unknown) => json<T>('POST', ruta, cuerpo),
   put: <T>(ruta: string, cuerpo: unknown) => json<T>('PUT', ruta, cuerpo),
   patch: <T>(ruta: string, cuerpo: unknown) => json<T>('PATCH', ruta, cuerpo),
+  delete: <T>(ruta: string) => json<T>('DELETE', ruta),
   // Descarga binaria con el token para ver PDF o informes
   blob: async (ruta: string) => (await solicitar('GET', ruta)).blob(),
 };

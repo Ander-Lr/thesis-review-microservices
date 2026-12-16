@@ -130,11 +130,12 @@ docker compose up -d --build
 
 ### Demo accounts
 
-Password `Espe2026` for every account. Staff accounts also ask for the 2FA code `123456`.
+Password `Espe2026` for every account. Staff accounts (teachers, directors, library, admin) must set up two-step verification with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy) the first time they sign in; after that every sign-in asks for the 6-digit code. Students can turn it on from *Mi perfil*. If someone loses their phone, the admin resets it from *Mi perfil*.
 
 | Email | Role |
 |---|---|
 | atorres@espe.edu.ec | Student |
+| cvcalapucha@espe.edu.ec | Student |
 | cvega@espe.edu.ec | Advisor, and career director in another career |
 | rmora@espe.edu.ec | Opposing reviewer |
 | dsalazar@espe.edu.ec | Career director |

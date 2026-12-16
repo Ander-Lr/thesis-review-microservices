@@ -85,6 +85,15 @@ def texto(version_id: int, usuario=Depends(usuario_actual), db: Session = Depend
     return {"version_id": version.id, "numero": version.numero, "parrafos": json.loads(version.texto)}
 
 
+@router.get("/versiones/{version_id}/figuras/{numero}")
+def ver_figura(version_id: int, numero: int, usuario=Depends(usuario_actual), db: Session = Depends(obtener_db)):
+    version, _ = cargar_version(db, version_id, usuario)
+    figura = next((p for p in json.loads(version.texto) if p.get("figura") == numero), None)
+    if figura is None or not figura.get("disponible"):
+        raise HTTPException(status_code=404, detail="La figura no existe o su formato no se puede mostrar")
+    return Response(cifrado.leer(ctrl.ruta_figura(version, numero)), media_type="image/png", headers=CABECERAS_SEGURAS)
+
+
 @router.get("/versiones/{version_id}/comparar/{otra_id}")
 def comparar(version_id: int, otra_id: int, usuario=Depends(usuario_actual), db: Session = Depends(obtener_db)):
     anterior, _ = cargar_version(db, version_id, usuario)

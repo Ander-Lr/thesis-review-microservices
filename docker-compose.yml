@@ -101,7 +101,8 @@ services:
       DATABASE_URL: postgresql+psycopg://identidad:${IDENTIDAD_DB_CLAVE}@postgres:5432/identidad
       ENVIRONMENT: ${ENVIRONMENT:-development}
       IDP_CLAVE_DEMO: ${IDP_CLAVE_DEMO}
-      IDP_OTP_DEMO: ${IDP_OTP_DEMO}
+      # Cifra los secretos de la verificación en dos pasos
+      CLAVE_CIFRADO: ${CLAVE_CIFRADO}
       RUTA_CLAVE_PRIVADA: /app/claves/privada.pem
     volumes:
       - identidad_claves:/app/claves

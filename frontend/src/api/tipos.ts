@@ -29,7 +29,7 @@ export type Version = {
   estado_pdf: 'pendiente' | 'procesando' | 'listo' | 'error';
   errores: string[];
   paginas: number | null;
-  prerevision: { cumple?: boolean; observaciones?: string[] };
+  prerevision: { cumple?: boolean; observaciones?: string[]; figuras?: number; tablas?: number };
   similitud: number | null;
   umbral_similitud: number;
   final: boolean;
@@ -68,7 +68,18 @@ export type Dictamen = {
   fecha: string;
 };
 
-export type Parrafo = { texto: string; titulo: boolean };
+// Un bloque del documento: párrafo, título, pie de figura, figura o tabla, en el orden original
+export type Parrafo = {
+  texto: string;
+  titulo: boolean;
+  pie?: boolean;
+  de_figura?: boolean;
+  figura?: number;
+  leyenda?: string | null;
+  disponible?: boolean;
+  formato?: string;
+  tabla?: string[][];
+};
 
 export type Carrera = {
   id: number;
@@ -81,4 +92,19 @@ export type Carrera = {
   paginas_max: number;
   umbral_similitud: number;
   requiere_oponente: boolean;
+};
+
+export type Contexto = { carrera_id: number | null; roles: string[] };
+
+export type Sesion = { token: string; contextos: Contexto[]; debe_activar_segundo_factor: boolean };
+
+export type Perfil = {
+  id: number;
+  correo: string;
+  nombre: string;
+  tipo: string;
+  telefono: string | null;
+  segundo_factor_activo: boolean;
+  segundo_factor_obligatorio: boolean;
+  roles: { rol: string; carrera_id: number | null; periodo: string }[];
 };

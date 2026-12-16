@@ -4,10 +4,21 @@ from pydantic import BaseModel, ConfigDict, Field
 ROLES = Literal["estudiante", "docente", "director_carrera", "director_departamento", "biblioteca", "administrador"]
 
 
+CODIGO = Field(pattern=r"^\d{6}$", description="Código de 6 dígitos de la app autenticadora")
+
+
 class LoginEntrada(BaseModel):
     correo: str = Field(min_length=5, max_length=120)
     clave: str = Field(min_length=1, max_length=100)
-    codigo_otp: str | None = Field(default=None, max_length=10)
+
+
+class SegundoPasoEntrada(BaseModel):
+    desafio: str = Field(min_length=1, max_length=2000)
+    codigo: str = CODIGO
+
+
+class CodigoEntrada(BaseModel):
+    codigo: str = CODIGO
 
 
 class ContextoEntrada(BaseModel):
@@ -31,6 +42,38 @@ class SesionSalida(BaseModel):
     token: str
     usuario: UsuarioSalida
     contextos: list[Contexto]
+    debe_activar_segundo_factor: bool
+
+
+class DesafioSalida(BaseModel):
+    requiere_segundo_factor: Literal[True]
+    desafio: str
+
+
+class ConfiguracionSegundoFactor(BaseModel):
+    secreto: str
+    uri: str
+    qr: str
+
+
+class PerfilEntrada(BaseModel):
+    nombre: str | None = Field(default=None, min_length=3, max_length=120)
+    # Vacío borra el teléfono
+    telefono: str | None = Field(default=None, pattern=r"^(\+?[0-9 ]{7,20})?$")
+
+
+class RolPerfil(BaseModel):
+    rol: str
+    carrera_id: int | None
+    periodo: str
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PerfilSalida(UsuarioSalida):
+    telefono: str | None
+    segundo_factor_activo: bool
+    segundo_factor_obligatorio: bool
+    roles: list[RolPerfil]
 
 
 class RolEntrada(BaseModel):
