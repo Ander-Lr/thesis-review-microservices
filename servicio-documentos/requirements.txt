@@ -10,5 +10,6 @@ python-multipart
 pika
 python-docx
 reportlab
+Pillow
 httpx
 pytest

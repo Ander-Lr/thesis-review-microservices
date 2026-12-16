@@ -27,6 +27,9 @@ def manejar(evento):
                                              version.paginas_min, version.paginas_max)
         if estado == "ok":
             cifrado.guardar(ctrl.ruta_pdf(version), resultado["pdf"])
+            for numero, png in enumerate(resultado["figuras"], start=1):
+                if png is not None:
+                    cifrado.guardar(ctrl.ruta_figura(version, numero), png)
             version.paginas = resultado["paginas"]
             version.texto = json.dumps(resultado["parrafos"], ensure_ascii=False)
             version.prerevision = json.dumps(resultado["prerevision"], ensure_ascii=False)
