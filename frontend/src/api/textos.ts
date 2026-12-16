@@ -61,3 +61,8 @@ export function fecha(valor: string): string {
 export function tamano(bytes: number): string {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
+
+// Colores de insignia de la plantilla para severidad y estado de una observación
+export const COLOR_SEVERIDAD: Record<string, string> = { critica: 'danger', mayor: 'warning', menor: 'primary', sugerencia: 'secondary' };
+export const COLOR_ESTADO_OBS: Record<string, string> = { abierta: 'warning', reabierta: 'danger', atendida: 'primary', verificada: 'success' };
+export const COLOR_RESULTADO: Record<string, string> = { aprobado: 'success', aprobado_con_cambios_menores: 'primary', requiere_cambios: 'warning' };

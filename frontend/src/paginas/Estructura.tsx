@@ -34,40 +34,53 @@ export function Estructura({ usuario }: { usuario: Usuario }) {
   const editar = (id: number, cambio: Partial<Carrera>) => setCarreras((lista) => lista.map((c) => (c.id === id ? { ...c, ...cambio } : c)));
 
   return (
-    <section className="tarjeta">
-      <h2>Estructura académica</h2>
+    <>
       {sedes.map((s) => (
-        <div key={s.id}>
-          <h3>{s.nombre}</h3>
-          {departamentos.filter((d) => d.sede_id === s.id).map((d) => (
-            <div key={d.id} className="departamento">
-              <h4>{d.nombre}</h4>
-              <div className="tabla__contenedor">
-                <table className="tabla">
-                  <thead><tr><th>Carrera</th><th>Modalidad</th><th>Citación</th><th>Páginas mínimo</th><th>Páginas máximo</th><th>Similitud máxima</th><th>Oponente</th>{esAdmin && <th />}</tr></thead>
-                  <tbody>
-                    {carreras.filter((c) => c.departamento_id === d.id).map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.nombre}</td>
-                        <td>{c.modalidad}</td>
-                        <td>{esAdmin ? (
-                          <select aria-label="Norma de citación" value={c.norma_citacion} onChange={(e) => editar(c.id, { norma_citacion: e.target.value })}>
-                            <option>APA 7</option><option>IEEE</option>
-                          </select>) : c.norma_citacion}</td>
-                        <td>{esAdmin ? <input aria-label="Páginas mínimo" type="number" value={c.paginas_min} onChange={(e) => editar(c.id, { paginas_min: Number(e.target.value) })} /> : c.paginas_min}</td>
-                        <td>{esAdmin ? <input aria-label="Páginas máximo" type="number" value={c.paginas_max} onChange={(e) => editar(c.id, { paginas_max: Number(e.target.value) })} /> : c.paginas_max}</td>
-                        <td>{esAdmin ? <input aria-label="Similitud máxima" type="number" value={c.umbral_similitud} onChange={(e) => editar(c.id, { umbral_similitud: Number(e.target.value) })} /> : `${c.umbral_similitud}%`}</td>
-                        <td>{esAdmin ? <input aria-label="Requiere oponente" type="checkbox" checked={c.requiere_oponente} onChange={(e) => editar(c.id, { requiere_oponente: e.target.checked })} /> : (c.requiere_oponente ? 'Sí' : 'No')}</td>
-                        {esAdmin && <td><button className="boton boton--secundario" onClick={() => guardar(c)}>Guardar</button></td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+        <div key={s.id} className="card">
+          <div className="card-header d-flex align-items-center gap-2">
+            <span className="avtar avtar-s bg-light-primary"><i className="ph ph-map-pin" /></span>
+            <div>
+              <h5>{s.nombre}</h5>
+              <small className="text-muted">{esAdmin ? 'Ajuste los parámetros y guarde cada carrera' : 'Parámetros con los que se revisan los trabajos de cada carrera'}</small>
             </div>
-          ))}
+          </div>
+          <div className="card-body d-grid gap-4">
+            {departamentos.filter((d) => d.sede_id === s.id).map((d) => (
+              <div key={d.id}>
+                <h6 className="mb-3"><i className="ph ph-buildings me-2 text-primary" />{d.nombre}</h6>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 tabla-parametros">
+                    <thead><tr><th>Carrera</th><th>Modalidad</th><th>Citación</th><th>Páginas mín.</th><th>Páginas máx.</th><th>Similitud máx.</th><th>Oponente</th>{esAdmin && <th />}</tr></thead>
+                    <tbody>
+                      {carreras.filter((c) => c.departamento_id === d.id).map((c) => (
+                        <tr key={c.id}>
+                          <td className="f-w-500">{c.nombre}</td>
+                          <td><span className="badge bg-light-secondary text-capitalize">{c.modalidad}</span></td>
+                          <td>{esAdmin ? (
+                            <select className="form-select form-select-sm" aria-label="Norma de citación" value={c.norma_citacion} onChange={(e) => editar(c.id, { norma_citacion: e.target.value })}>
+                              <option>APA 7</option><option>IEEE</option>
+                            </select>) : c.norma_citacion}</td>
+                          <td>{esAdmin ? <input className="form-control form-control-sm" aria-label="Páginas mínimo" type="number" value={c.paginas_min} onChange={(e) => editar(c.id, { paginas_min: Number(e.target.value) })} /> : c.paginas_min}</td>
+                          <td>{esAdmin ? <input className="form-control form-control-sm" aria-label="Páginas máximo" type="number" value={c.paginas_max} onChange={(e) => editar(c.id, { paginas_max: Number(e.target.value) })} /> : c.paginas_max}</td>
+                          <td>{esAdmin ? (
+                            <div className="input-group input-group-sm">
+                              <input className="form-control" aria-label="Similitud máxima" type="number" value={c.umbral_similitud} onChange={(e) => editar(c.id, { umbral_similitud: Number(e.target.value) })} />
+                              <span className="input-group-text">%</span>
+                            </div>) : `${c.umbral_similitud} %`}</td>
+                          <td>{esAdmin
+                            ? <div className="form-check form-switch mb-0"><input className="form-check-input" type="checkbox" role="switch" aria-label="Requiere oponente" checked={c.requiere_oponente} onChange={(e) => editar(c.id, { requiere_oponente: e.target.checked })} /></div>
+                            : <span className={`badge ${c.requiere_oponente ? 'bg-light-success' : 'bg-light-secondary'}`}>{c.requiere_oponente ? 'Sí' : 'No'}</span>}</td>
+                          {esAdmin && <td><button className="btn btn-primary btn-sm" onClick={() => guardar(c)}>Guardar</button></td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ))}
-    </section>
+    </>
   );
 }
