@@ -25,15 +25,15 @@ def test_catalogo_y_perfiles_de_la_semilla():
         assert areas["DAT"]["codigo_unesco"] == "1203.04" and areas["SEG"]["codigo_unesco"] is None
         perfiles = c.get("/api/docentes/perfiles").json()
         assert len(perfiles) == 8
-        narvaez = next(p for p in perfiles if p["correo"].startswith("gnarvaez"))
+        narvaez = next(p for p in perfiles if p["correo"].startswith("ggnarvaez@"))
         assert [(a["area"], a["prioridad"]) for a in narvaez["areas"]] == [("RED", 1), ("SEG", 2)]
         assert any("Ciberseguridad" in t["titulo"] for t in narvaez["titulos"])
 
 
 def test_filtra_perfiles_por_area():
     with cliente_como(DIRECTOR) as c:
-        seguridad = {p["correo"].split(".")[0] for p in c.get("/api/docentes/perfiles", params={"area": "SEG"}).json()}
-        assert seguridad == {"kchuquitarco", "gnarvaez"}
+        seguridad = {p["correo"].split("@")[0] for p in c.get("/api/docentes/perfiles", params={"area": "SEG"}).json()}
+        assert seguridad == {"kjchuquitarco", "ggnarvaez"}
 
 
 def test_sugiere_area_segun_el_tema():
@@ -48,7 +48,7 @@ def test_sugiere_area_segun_el_tema():
 
 
 def test_solo_el_administrador_cambia_areas_y_con_una_principal():
-    correo = "ppuente.demo@espe.edu.ec"
+    correo = "pfpuente@espe.edu.ec"
     with cliente_como(DIRECTOR) as c:
         assert c.put(f"/api/docentes/perfiles/{correo}/areas", json={"areas": [{"area": "SOF", "prioridad": 1}]}).status_code == 403
     with cliente_como(ADMIN) as c:

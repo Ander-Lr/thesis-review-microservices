@@ -1,6 +1,5 @@
 # Catálogo de áreas y perfiles de docentes de demostración
-# Los títulos salen de los certificados del SNIESE; el número de cédula no se guarda porque no hace falta
-# Los correos terminados en .demo son inventados para la demostración: reemplácelos por los reales
+# Correos institucionales reales de los docentes; no se guardan números de cédula
 from models.area import Area, DocenteArea, PerfilDocente, TituloDocente
 
 AREAS = [
@@ -31,7 +30,7 @@ AREAS = [
 
 # correo, nombre, [(título, nivel, campo del certificado)], [(área, prioridad)]
 DOCENTES = [
-    ("dbenavides.demo@espe.edu.ec", "Diego Eduardo Benavides Astudillo",
+    ("debenavides@espe.edu.ec", "Diego Eduardo Benavides Astudillo",
      [("Doctor en Informática", "doctorado", "Tecnologías de la información y la comunicación (TIC)"), ("Magíster en Gerencia de Sistemas", "maestria", "Ciencias sociales, educación comercial y derecho"),
       ("Ingeniero en Sistemas Informáticos y de Computación", "grado", "Ciencias")],
      [("GTI", 1), ("SOF", 2)]),
@@ -39,26 +38,26 @@ DOCENTES = [
      [("Doctor en Ciencias Informáticas", "doctorado", "Tecnologías de la información y la comunicación (TIC)"), ("Magíster en Gerencia de Sistemas", "maestria", "Ciencias sociales, educación comercial y derecho"),
       ("Ingeniero de Sistemas y Computación", "grado", "Ciencias")],
      [("GTI", 1), ("SOF", 2)]),
-    ("ppuente.demo@espe.edu.ec", "Pablo Francisco Puente Ponce",
+    ("pfpuente@espe.edu.ec", "Pablo Francisco Puente Ponce",
      [("Magíster en Ingeniería de Software", "maestria", "Tecnologías de la información y la comunicación (TIC)"), ("Ingeniero en Sistemas Computacionales", "grado", "Ciencias")],
      [("SOF", 1)]),
-    ("gbrito.demo@espe.edu.ec", "Geovanny José Brito Casanova",
+    ("gjbrito@espe.edu.ec", "Geovanny José Brito Casanova",
      [("Magíster en Ciencia de Datos", "maestria", "Tecnologías de la información y la comunicación (TIC)"), ("Máster Universitario en Desarrollo y Operaciones (DevOps)", "maestria", "Tecnologías de la información y la comunicación (TIC)"),
       ("Ingeniero en Sistemas", "grado", "Ciencias")],
      [("DAT", 1), ("DEV", 2)]),
-    ("lortiz.demo@espe.edu.ec", "Luis Armando Ortiz Delgado",
+    ("laortiz9@espe.edu.ec", "Luis Armando Ortiz Delgado",
      [("Máster Universitario en Análisis y Visualización de Datos Masivos", "maestria", "Tecnologías de la información y la comunicación (TIC)"), ("Ingeniero Informático", "grado", "Ciencias")],
      [("DAT", 1)]),
-    ("vmartinez.demo@espe.edu.ec", "Verónica Isabel Martínez Cepeda",
+    ("vimartinez1@espe.edu.ec", "Verónica Isabel Martínez Cepeda",
      [("Máster Universitario en Análisis y Visualización de Datos Masivos", "maestria", "Tecnologías de la información y la comunicación (TIC)"),
       ("Magíster en Gerencia de Sistemas", "maestria", "Ciencias sociales, educación comercial y derecho"), ("Ingeniera en Sistemas e Informática", "grado", "Ciencias")],
      [("DAT", 1), ("GTI", 2)]),
-    ("kchuquitarco.demo@espe.edu.ec", "Kevin Jair Chuquitarco Velasco",
+    ("kjchuquitarco@espe.edu.ec", "Kevin Jair Chuquitarco Velasco",
      [("Máster Universitario en Ciberseguridad", "maestria", "Tecnologías de la información y la comunicación (TIC)"),
       ("Magíster en Educación, mención Docencia e Investigación en Educación Superior", "maestria", "Educación"),
       ("Ingeniero de Software", "grado", "Tecnologías de la información y la comunicación (TIC)")],
      [("SEG", 1), ("SOF", 2)]),
-    ("gnarvaez.demo@espe.edu.ec", "Gabriel Gustavo Narváez Chiliguano",
+    ("ggnarvaez@espe.edu.ec", "Gabriel Gustavo Narváez Chiliguano",
      [("Magíster en Ciberseguridad", "maestria", "Tecnologías de la información y la comunicación (TIC)"), ("Especialista en Servicios y Redes de Telecomunicaciones", "especializacion", None),
       ("Ingeniero en Electrónica y Telecomunicaciones", "grado", "Ingeniería, industria y construcción")],
      [("RED", 1), ("SEG", 2)]),

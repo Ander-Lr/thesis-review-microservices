@@ -233,4 +233,4 @@ Con reservas de capacidad a un año para el cómputo y la base de datos, que tie
 * La **similitud** la registra el tutor a mano, según la pregunta abierta de los requerimientos sobre la integración con la herramienta institucional.
 * El **traslado de observaciones** (RF‑29) las mueve a la nueva versión y las marca como ubicación por confirmar. Todavía no se busca el fragmento en el texto nuevo.
 * El **correo institucional** está simulado con Mailpit.
-* Los **docentes de ejemplo** con áreas usan correos inventados terminados en `.demo@espe.edu.ec`. No se guarda ningún número de cédula.
+* Los **docentes con áreas** usan sus correos institucionales. De sus certificados solo se guardan los títulos; no se guarda ningún número de cédula.
