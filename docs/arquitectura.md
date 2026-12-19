@@ -137,6 +137,32 @@ La prueba de punta a punta comprueba ambos caminos: con 15 % de similitud se eje
 
 `servicio-trabajos/src/dominio/ciclo_vida.ts` implementa los nueve estados de la Figura 1 y la tabla de qué rol ejecuta cada transición (RF‑13). Algunas transiciones son solo del rol `sistema`, es decir, ocurren por eventos y no por un botón. Por ejemplo, nadie puede pasar un trabajo a versión final a mano: solo ocurre con un dictamen aprobado y la verificación de documentos. Cada cambio queda en el historial y genera un evento.
 
+### Áreas de conocimiento y revisores
+
+**Contexto.** Cada tesis tiene un área de conocimiento y la defienden dos revisores. Los revisores no se conocen al inicio. Se eligen según el tema y los títulos de cada docente.
+
+**Decisión.** `servicio-academico` guarda el catálogo de áreas y los perfiles de los docentes:
+
+* Cada área lleva su campo CINE‑F 2013 y, cuando existe, su código de la nomenclatura UNESCO, por ejemplo 1203.04 para inteligencia artificial o 3325 para telecomunicaciones.
+* Ciberseguridad y DevOps no tienen un código UNESCO propio, así que solo llevan el campo CINE.
+* Los títulos se guardan con el campo que dice el certificado de la SENESCYT. Los certificados mezclan CINE 2013 con la clasificación anterior, por eso ese campo se guarda tal cual y no como un código.
+* Cada docente tiene un área principal y hasta tres secundarias, que el administrador puede ajustar.
+
+**Propuesta automática.** `servicio-trabajos/src/dominio/revisores.ts` arma la propuesta con una función pura y probada:
+
+1. Ordena a los docentes de la carrera por afinidad con el área del trabajo: primero la principal, luego la secundaria y al final los que no tienen el área.
+2. Desempata por cuántas tesis activas ya revisan, y después por nombre.
+3. Excluye al tutor, al oponente y a los estudiantes del trabajo.
+4. Propone a los dos primeros que tengan afinidad.
+
+**Confirmación del director.** El director de carrera ve a los candidatos con sus títulos y su carga, y acepta la propuesta o elige a otros. Si se aparta de la propuesta, debe escribir un motivo. El motivo viaja en el evento `trabajo.revisores_asignados` y queda en la auditoría. El servidor recalcula la propuesta al confirmar, así que el cliente no puede declarar como "según la propuesta" una elección que no lo es.
+
+**Reglas.**
+
+* Los revisores se asignan desde la versión final.
+* El trabajo no puede pasar a sustentación programada sin los dos revisores.
+* La calificación con rúbrica (escrito 60 % del tutor, exposición oral 40 % de los revisores) queda para una siguiente entrega.
+
 ## 8. Seguridad
 
 Este apartado resume los controles desde el punto de vista de la ciberseguridad, siguiendo el principio de defensa en profundidad.
@@ -207,3 +233,4 @@ Con reservas de capacidad a un año para el cómputo y la base de datos, que tie
 * La **similitud** la registra el tutor a mano, según la pregunta abierta de los requerimientos sobre la integración con la herramienta institucional.
 * El **traslado de observaciones** (RF‑29) las mueve a la nueva versión y las marca como ubicación por confirmar. Todavía no se busca el fragmento en el texto nuevo.
 * El **correo institucional** está simulado con Mailpit.
+* Los **docentes de ejemplo** con áreas usan correos inventados terminados en `.demo@espe.edu.ec`. No se guarda ningún número de cédula.
