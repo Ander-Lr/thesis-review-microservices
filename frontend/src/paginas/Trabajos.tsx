@@ -1,30 +1,32 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { http, textoDeError, type Usuario } from '../api/http';
+import { nombreArea, useAreas } from '../api/areas';
 import { ESTADOS } from '../api/textos';
-import type { Persona } from '../api/tipos';
+import type { Area, Persona, SugerenciaArea } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
 import { Estado } from '../componentes/Estado';
 import { GuiaRol } from '../componentes/GuiaRol';
 import { navegar } from '../api/ruta';
 import { Modal } from '../componentes/Modal';
+import { Paginacion, usePaginacion } from '../componentes/Paginacion';
 import { ResumenTrabajos } from '../componentes/ResumenTrabajos';
 
-const VACIOS = { titulo: '', estado: '', estudiante: '', tutor: '' };
+const VACIOS = { titulo: '', estado: '', estudiante: '', tutor: '', area: '' };
 
 // Qué significa una lista vacía para cada rol
 function mensajeSinTrabajos(roles: string[]) {
   if (roles.includes('director_carrera')) return 'Registre el primero con "Nuevo trabajo" cuando se apruebe un perfil.';
-  if (roles.includes('docente')) return 'Aquí aparecerán los trabajos donde lo asignen como tutor, oponente o tribunal.';
+  if (roles.includes('docente')) return 'Aquí aparecerán los trabajos donde lo asignen como tutor, oponente o revisor.';
   if (roles.includes('estudiante')) return 'Su director de carrera registra su trabajo cuando se aprueba su perfil.';
   return 'Cuando se registre un trabajo aparecerá aquí.';
 }
 
-type Fila = { id: number; titulo: string; estado: string; periodo: string; estudiantes: Persona[]; tutor: Persona | null };
+type Fila = { id: number; titulo: string; estado: string; periodo: string; area: string | null; estudiantes: Persona[]; tutor: Persona | null };
 
 // La búsqueda usa GraphQL para pedir solo los campos que muestra la tabla
-const CONSULTA = `query Buscar($estado: String, $titulo: String, $estudiante: String, $tutor: String) {
-  trabajos(estado: $estado, titulo: $titulo, estudiante: $estudiante, tutor: $tutor) {
-    id titulo estado periodo estudiantes { id nombre } tutor { id nombre }
+const CONSULTA = `query Buscar($estado: String, $titulo: String, $estudiante: String, $tutor: String, $area: String) {
+  trabajos(estado: $estado, titulo: $titulo, estudiante: $estudiante, tutor: $tutor, area: $area) {
+    id titulo estado periodo area estudiantes { id nombre } tutor { id nombre }
   }
 }`;
 
@@ -35,6 +37,8 @@ export function Trabajos({ usuario }: { usuario: Usuario }) {
   const [creando, setCreando] = useState(false);
   const [cargando, setCargando] = useState(true);
   const esDirector = usuario.roles.includes('director_carrera');
+  const areas = useAreas();
+  const pagina = usePaginacion(filas);
 
   const buscar = async (e?: FormEvent, valores = filtros) => {
     e?.preventDefault();
@@ -73,18 +77,23 @@ export function Trabajos({ usuario }: { usuario: Usuario }) {
         </div>
         <div className="card-body">
           <form className="row g-3 align-items-end mb-4 filtros" onSubmit={buscar}>
-            <div className="col-md-6 col-xl-3"><label className="form-label" htmlFor="f-titulo">Título</label>
+            <div className="col-md-6 col-xl-4"><label className="form-label" htmlFor="f-titulo">Título</label>
               <input id="f-titulo" className="form-control" placeholder="Buscar por título" value={filtros.titulo} onChange={(e) => setFiltros({ ...filtros, titulo: e.target.value })} /></div>
             <div className="col-md-6 col-xl-3"><label className="form-label" htmlFor="f-estudiante">Estudiante</label>
               <input id="f-estudiante" className="form-control" placeholder="Nombre del estudiante" value={filtros.estudiante} onChange={(e) => setFiltros({ ...filtros, estudiante: e.target.value })} /></div>
-            <div className="col-md-6 col-xl-2"><label className="form-label" htmlFor="f-tutor">Tutor</label>
+            <div className="col-md-6 col-xl-3"><label className="form-label" htmlFor="f-tutor">Tutor</label>
               <input id="f-tutor" className="form-control" placeholder="Nombre del tutor" value={filtros.tutor} onChange={(e) => setFiltros({ ...filtros, tutor: e.target.value })} /></div>
-            <div className="col-md-6 col-xl-2"><label className="form-label" htmlFor="f-estado">Estado</label>
+            <div className="col-md-6 col-xl-4"><label className="form-label" htmlFor="f-area">Área de conocimiento</label>
+              <select id="f-area" className="form-select" value={filtros.area} onChange={(e) => setFiltros({ ...filtros, area: e.target.value })}>
+                <option value="">Todas</option>
+                {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
+              </select></div>
+            <div className="col-md-6 col-xl-3"><label className="form-label" htmlFor="f-estado">Estado</label>
               <select id="f-estado" className="form-select" value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
                 <option value="">Todos</option>
                 {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select></div>
-            <div className="col-md-12 col-xl-2 d-flex gap-2">
+            <div className="col-md-12 col-xl-2 d-flex gap-2 ms-xl-auto">
               <button className="btn btn-primary flex-grow-1"><i className="ph ph-magnifying-glass me-1" /> Buscar</button>
               {hayFiltros && <button type="button" className="btn btn-light-secondary" onClick={limpiar} title="Limpiar filtros" aria-label="Limpiar filtros"><i className="ph ph-x" /></button>}
             </div>
@@ -99,11 +108,12 @@ export function Trabajos({ usuario }: { usuario: Usuario }) {
           ) : (
             <div className="table-responsive">
               <table className="table table-hover mb-0">
-                <thead><tr><th>Título</th><th>Estudiantes</th><th>Tutor</th><th>Periodo</th><th>Estado</th></tr></thead>
+                <thead><tr><th>Título</th><th>Área</th><th>Estudiantes</th><th>Tutor</th><th>Periodo</th><th>Estado</th></tr></thead>
                 <tbody>
-                  {filas.map((t) => (
+                  {pagina.visibles.map((t) => (
                     <tr key={t.id} className="fila-clic" onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) navegar(`/trabajos/${t.id}`); }}>
                       <td><a className="link-dark f-w-500" href={`/trabajos/${t.id}`}>{t.titulo}</a></td>
+                      <td>{t.area ? <span className="badge bg-light-info" title={nombreArea(areas, t.area)}>{nombreArea(areas, t.area)}</span> : <span className="text-muted">Sin área</span>}</td>
                       <td>{t.estudiantes.map((e) => e.nombre).join(', ')}</td>
                       <td>{t.tutor?.nombre ?? <span className="text-muted">Sin asignar</span>}</td>
                       <td>{t.periodo}</td>
@@ -112,25 +122,37 @@ export function Trabajos({ usuario }: { usuario: Usuario }) {
                   ))}
                 </tbody>
               </table>
+              <Paginacion {...pagina} nombre="trabajos" />
             </div>
           )}
         </div>
       </div>
-      {creando && <NuevoTrabajo alCerrar={() => setCreando(false)} alCrear={() => { setCreando(false); buscar(); }} />}
+      {creando && <NuevoTrabajo areas={areas} alCerrar={() => setCreando(false)} alCrear={() => { setCreando(false); buscar(); }} />}
     </>
   );
 }
 
-function NuevoTrabajo({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: () => void }) {
+function NuevoTrabajo({ areas, alCerrar, alCrear }: { areas: Area[]; alCerrar: () => void; alCrear: () => void }) {
   const avisar = useAvisos();
   const [estudiantes, setEstudiantes] = useState<Persona[]>([]);
-  const [datos, setDatos] = useState({ titulo: '', periodo: '2026 II', nrc: '' });
+  const [datos, setDatos] = useState({ titulo: '', periodo: '2026 II', nrc: '', area: '' });
+  const [sugerencias, setSugerencias] = useState<SugerenciaArea[]>([]);
   const [elegidos, setElegidos] = useState<number[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     http.get<Persona[]>('/usuarios?tipo=estudiante').then(setEstudiantes).catch((e) => setError(textoDeError(e)));
   }, []);
+
+  // Sugiere el área a partir del título mientras se escribe; la decisión final es del director
+  useEffect(() => {
+    const titulo = datos.titulo.trim();
+    if (titulo.length < 10) { setSugerencias([]); return; }
+    const espera = setTimeout(() => {
+      http.get<SugerenciaArea[]>(`/areas/sugerencia?titulo=${encodeURIComponent(titulo)}`).then(setSugerencias).catch(() => setSugerencias([]));
+    }, 400);
+    return () => clearTimeout(espera);
+  }, [datos.titulo]);
 
   const alternar = (id: number) =>
     setElegidos((lista) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id].slice(-2)));
@@ -153,6 +175,27 @@ function NuevoTrabajo({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: ()
           <label className="form-label" htmlFor="n-titulo">Título del trabajo</label>
           <input id="n-titulo" className="form-control" required minLength={10} placeholder="Tal como consta en el perfil aprobado"
             value={datos.titulo} onChange={(e) => setDatos({ ...datos, titulo: e.target.value })} />
+        </div>
+        <div className="col-12">
+          <label className="form-label" htmlFor="n-area">Área de conocimiento</label>
+          <select id="n-area" className="form-select" required value={datos.area} onChange={(e) => setDatos({ ...datos, area: e.target.value })} aria-describedby="n-area-ayuda">
+            <option value="">Elija el área del tema</option>
+            {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
+          </select>
+          <div id="n-area-ayuda" className="form-text">Con el área el sistema propone a los revisores que tienen títulos afines.</div>
+          {sugerencias.length > 0 && (
+            <div className="sugerencias mt-2" aria-live="polite">
+              <small className="text-muted d-block mb-1"><i className="ph ph-sparkle me-1" />Según el título, el tema encaja en</small>
+              <div className="d-flex flex-wrap gap-2">
+                {sugerencias.map((s) => (
+                  <button key={s.codigo} type="button" className={`btn btn-sm ${datos.area === s.codigo ? 'btn-primary' : 'btn-light-primary'}`}
+                    title={`Coincide con ${s.coincidencias.join(', ')}`} onClick={() => setDatos({ ...datos, area: s.codigo })}>
+                    {datos.area === s.codigo && <i className="ph ph-check me-1" />}{s.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="col-md-6">
           <label className="form-label" htmlFor="n-periodo">Periodo</label>
@@ -177,7 +220,7 @@ function NuevoTrabajo({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: ()
         {error && <div className="col-12"><div className="alert alert-danger py-2 mb-0">{error}</div></div>}
         <div className="col-12 d-flex justify-content-end gap-2">
           <button type="button" className="btn btn-light-secondary" onClick={alCerrar}>Cancelar</button>
-          <button className="btn btn-primary" disabled={elegidos.length === 0}>Crear trabajo</button>
+          <button className="btn btn-primary" disabled={elegidos.length === 0 || !datos.area}>Crear trabajo</button>
         </div>
       </form>
     </Modal>

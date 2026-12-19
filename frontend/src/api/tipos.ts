@@ -8,6 +8,7 @@ export type Trabajo = {
   carrera_id: number;
   periodo: string;
   nrc: string | null;
+  area: string | null;
   estado: string;
   estudiantes: Persona[];
   asignaciones: Asignacion[];
@@ -108,3 +109,30 @@ export type Perfil = {
   segundo_factor_obligatorio: boolean;
   roles: { rol: string; carrera_id: number | null; periodo: string }[];
 };
+
+export type Area = { codigo: string; nombre: string; campo_cine: string; codigo_unesco: string | null; descripcion: string };
+
+export type SugerenciaArea = { codigo: string; nombre: string; coincidencias: string[] };
+
+export type AreaDocente = { area: string; nombre: string; prioridad: number };
+
+export type PerfilDocente = {
+  correo: string;
+  nombre: string;
+  titulos: { titulo: string; nivel: string; campo: string | null }[];
+  areas: AreaDocente[];
+};
+
+export type Candidato = {
+  docente_id: number;
+  nombre: string;
+  correo: string;
+  prioridad: number;
+  afinidad: string;
+  areas: AreaDocente[];
+  titulos: { titulo: string; nivel: string }[];
+  carga: number;
+  propuesto: boolean;
+};
+
+export type PropuestaRevisores = { area: string; requeridos: number; candidatos: Candidato[]; aviso: string | null };

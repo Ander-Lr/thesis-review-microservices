@@ -4,6 +4,7 @@ import { fecha, tamano } from '../api/textos';
 import type { Trabajo, Version } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
 import { Modal } from '../componentes/Modal';
+import { VisorPdf } from '../componentes/VisorPdf';
 import { Vacio } from '../componentes/Vacio';
 
 type Cambio = { tipo: string; texto?: string; partes?: { tipo: string; texto: string }[] };
@@ -12,7 +13,7 @@ type Comparacion = { anterior: number; nueva: number; resumen: Record<string, nu
 export function Versiones({ trabajo, alCambiar }: { trabajo: Trabajo; alCambiar: () => void }) {
   const avisar = useAvisos();
   const [versiones, setVersiones] = useState<Version[]>([]);
-  const [pdf, setPdf] = useState<{ url: string; numero: number } | null>(null);
+  const [pdf, setPdf] = useState<Version | null>(null);
   const [comparacion, setComparacion] = useState<Comparacion | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   const [similitudDe, setSimilitudDe] = useState<Version | null>(null);
@@ -49,14 +50,6 @@ export function Versiones({ trabajo, alCambiar }: { trabajo: Trabajo; alCambiar:
     }
   };
 
-  const verPdf = async (v: Version) => {
-    try {
-      const blob = await http.blob(`/documentos/versiones/${v.id}/pdf`);
-      setPdf({ url: URL.createObjectURL(blob), numero: v.numero });
-    } catch (err) {
-      avisar(textoDeError(err), 'error');
-    }
-  };
 
   const descargar = async (v: Version) => {
     try {
@@ -197,7 +190,7 @@ export function Versiones({ trabajo, alCambiar }: { trabajo: Trabajo; alCambiar:
                       <ul className="small text-muted mb-3 ps-3">{v.prerevision.observaciones!.map((o) => <li key={o}>{o}</li>)}</ul>
                     )}
                     <div className="d-flex flex-wrap gap-2">
-                      {v.estado_pdf === 'listo' && <button className="btn btn-primary btn-sm" onClick={() => verPdf(v)}><i className="ph ph-eye me-1" />Ver PDF</button>}
+                      {v.estado_pdf === 'listo' && <button className="btn btn-primary btn-sm" onClick={() => setPdf(v)}><i className="ph ph-eye me-1" />Ver PDF</button>}
                       {v.estado_pdf === 'listo' && anterior?.estado_pdf === 'listo' && (
                         <button className="btn btn-light-primary btn-sm" onClick={() => comparar(anterior, v)}><i className="ph ph-git-diff me-1" />Comparar con v{anterior.numero}</button>
                       )}
@@ -216,9 +209,8 @@ export function Versiones({ trabajo, alCambiar }: { trabajo: Trabajo; alCambiar:
       </div>
 
       {pdf && (
-        <Modal titulo={`Versión ${pdf.numero}`} ancho alCerrar={() => { URL.revokeObjectURL(pdf.url); setPdf(null); }}>
-          <iframe className="visor" src={pdf.url} title={`PDF de la versión ${pdf.numero}`} />
-        </Modal>
+        <VisorPdf titulo={`Versión ${pdf.numero}`} ruta={`/documentos/versiones/${pdf.id}/pdf`}
+          nombreArchivo={`${pdf.nombre_original.replace(/\.[^.]+$/, '')}.pdf`} alCerrar={() => setPdf(null)} />
       )}
       {comparacion && (
         <Modal titulo={`Cambios de la versión ${comparacion.anterior} a la ${comparacion.nueva}`} ancho alCerrar={() => setComparacion(null)}>

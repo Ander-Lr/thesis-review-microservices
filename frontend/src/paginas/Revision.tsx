@@ -6,6 +6,7 @@ import { useAvisos } from '../componentes/Avisos';
 import { Modal } from '../componentes/Modal';
 import { ImagenFigura } from '../componentes/ImagenFigura';
 import { Vacio } from '../componentes/Vacio';
+import { VisorPdf } from '../componentes/VisorPdf';
 
 // bloque indica si se observa una figura o tabla completa en lugar de un fragmento de texto
 type Seleccion = { parrafo: number; texto: string; bloque?: 'figura' | 'tabla' };
@@ -19,6 +20,7 @@ export function Revision({ trabajo, usuario, alCambiar }: { trabajo: Trabajo; us
   const [dictamenes, setDictamenes] = useState<Dictamen[]>([]);
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
   const [dictaminando, setDictaminando] = useState(false);
+  const [informe, setInforme] = useState<Dictamen | null>(null);
   const roles = trabajo.mis_roles;
   const esDocente = roles.includes('tutor') || roles.includes('oponente');
   const version = versiones.find((v) => v.id === versionId);
@@ -60,14 +62,6 @@ export function Revision({ trabajo, usuario, alCambiar }: { trabajo: Trabajo; us
     }
   };
 
-  const verInforme = async (d: Dictamen) => {
-    try {
-      const blob = await http.blob(`/revisiones/dictamenes/${d._id}/informe`);
-      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
-    } catch (e) {
-      avisar(textoDeError(e), 'error');
-    }
-  };
 
   const puedeDictaminar = (roles.includes('tutor') && trabajo.estado === 'en_revision_tutor') || (roles.includes('oponente') && trabajo.estado === 'revision_oponente');
   const pendientes = observaciones.filter((o) => o.estado === 'abierta' || o.estado === 'reabierta').length;
@@ -171,7 +165,7 @@ export function Revision({ trabajo, usuario, alCambiar }: { trabajo: Trabajo; us
                   </div>
                   {d.estado === 'anulado' && <small className="text-danger d-block">Anulado porque {d.motivo_anulacion?.toLowerCase()}</small>}
                   {d.comentario && <p className="mb-1 small">{d.comentario}</p>}
-                  <button className="btn btn-link btn-sm p-0" onClick={() => verInforme(d)}><i className="ph ph-file-pdf me-1" />Ver informe</button>
+                  <button className="btn btn-link btn-sm p-0" onClick={() => setInforme(d)}><i className="ph ph-file-pdf me-1" />Ver informe</button>
                 </li>
               ))}
             </ul>
@@ -182,6 +176,10 @@ export function Revision({ trabajo, usuario, alCambiar }: { trabajo: Trabajo; us
       {seleccion && version && (
         <NuevaObservacion trabajoId={trabajo.id} version={version} seleccion={seleccion}
           alCerrar={() => setSeleccion(null)} alGuardar={() => { setSeleccion(null); cargar(); }} />
+      )}
+      {informe && (
+        <VisorPdf titulo={`Informe del dictamen de la versión ${informe.version_numero}`} ruta={`/revisiones/dictamenes/${informe._id}/informe`}
+          nombreArchivo={`dictamen-v${informe.version_numero}.pdf`} alCerrar={() => setInforme(null)} />
       )}
       {dictaminando && version && (
         <NuevoDictamen trabajoId={trabajo.id} version={version} esTutor={roles.includes('tutor')}

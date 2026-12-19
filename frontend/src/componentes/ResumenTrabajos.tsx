@@ -47,7 +47,7 @@ function tarjetasConteo(filas: FilaResumen[], esDirector: boolean): Tarjeta[] {
   const comun = [
     { titulo: 'Trabajos', valor: filas.length, color: 'primary', icono: 'icon-book', pie: esDirector ? 'De su carrera, según los filtros' : 'Donde usted participa' },
     { titulo: 'En desarrollo', valor: contar(EN_DESARROLLO), color: 'info', icono: 'icon-edit', pie: 'El estudiante está escribiendo' },
-    { titulo: 'En revisión', valor: contar(EN_REVISION), color: 'warning', icono: 'icon-clock', pie: 'Tutor, oponente o tribunal' },
+    { titulo: 'En revisión', valor: contar(EN_REVISION), color: 'warning', icono: 'icon-clock', pie: 'Tutor, oponente o revisores' },
     { titulo: 'Finalizados', valor: contar(TERMINADOS), color: 'success', icono: 'icon-award', pie: 'Versión final o publicados' },
   ];
   if (!esDirector) return comun;
