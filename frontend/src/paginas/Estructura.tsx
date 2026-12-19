@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { http, textoDeError, type Usuario } from '../api/http';
 import type { Carrera } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
+import { CargaDocente } from '../componentes/CargaDocente';
 import { DocentesPorArea } from '../componentes/DocentesPorArea';
 
 type Sede = { id: number; nombre: string };
@@ -83,6 +84,7 @@ export function Estructura({ usuario }: { usuario: Usuario }) {
         </div>
       ))}
       <DocentesPorArea esAdmin={esAdmin} />
+      <CargaDocente esAdmin={esAdmin} />
     </>
   );
 }

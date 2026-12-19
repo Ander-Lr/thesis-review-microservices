@@ -6,7 +6,7 @@ import { useAvisos } from './Avisos';
 import { Modal } from './Modal';
 import { Paginacion, usePaginacion } from './Paginacion';
 
-const NIVELES: Record<string, string> = { grado: 'Grado', especializacion: 'Especialización', maestria: 'Maestría', doctorado: 'Doctorado' };
+const NIVELES: Record<string, string> = { grado: 'Grado', diplomado: 'Diplomado', especializacion: 'Especialización', maestria: 'Maestría', doctorado: 'Doctorado' };
 
 // Docentes clasificados por sus títulos; de aquí salen los candidatos a revisor
 export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
@@ -19,7 +19,7 @@ export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
   const cargar = () => http.get<PerfilDocente[]>('/docentes/perfiles').then(setPerfiles).catch((e) => setError(textoDeError(e)));
   useEffect(() => { cargar(); }, []);
 
-  const filtrados = useMemo(() => perfiles.filter((p) => !area || p.areas.some((a) => a.area === area)), [perfiles, area]);
+  const filtrados = useMemo(() => perfiles.filter((p) => !area || p.areas.some((a) => a.area === area) || p.materias.some((m) => m.area === area)), [perfiles, area]);
   const pagina = usePaginacion(filtrados);
 
   return (
@@ -29,7 +29,7 @@ export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
           <span className="avtar avtar-s bg-light-primary"><i className="ph ph-chalkboard-teacher" /></span>
           <div>
             <h5>Docentes por área de conocimiento</h5>
-            <small className="text-muted">Clasificados según sus títulos registrados en la SENESCYT. Con esto el sistema propone a los revisores.</small>
+            <small className="text-muted">Según las materias que dictan este periodo y sus títulos registrados en la SENESCYT. Con esto el sistema propone a los revisores.</small>
           </div>
         </div>
         <select className="form-select form-select-sm w-auto" aria-label="Filtrar por área" value={area} onChange={(e) => setArea(e.target.value)}>
@@ -41,11 +41,17 @@ export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
         {error && <div className="alert alert-danger">{error}</div>}
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead><tr><th>Docente</th><th>Títulos</th><th>Áreas</th>{esAdmin && <th />}</tr></thead>
+            <thead><tr><th>Docente</th><th>Dicta este periodo</th><th>Títulos</th><th>Áreas por título</th>{esAdmin && <th />}</tr></thead>
             <tbody>
               {pagina.visibles.map((p) => (
                 <tr key={p.correo}>
                   <td><span className="f-w-500 d-block">{p.nombre}</span><small className="text-muted">{p.correo}</small></td>
+                  <td>
+                    {p.materias.length === 0 ? <span className="text-muted small">Sin materias técnicas</span> : p.materias.map((m) => (
+                      <span key={m.nrc} className="d-block small">{m.nombre} <span className="badge bg-light-success">{m.area_nombre ?? 'Sin área'}</span></span>
+                    ))}
+                    {p.estudiantes_uic > 0 && <span className="d-block small text-muted mt-1">Tutor UIC de {p.estudiantes_uic}</span>}
+                  </td>
                   <td>
                     {p.titulos.map((t) => (
                       <span key={t.titulo} className="d-block small"><span className="badge bg-light-secondary me-1">{NIVELES[t.nivel] ?? t.nivel}</span>{t.titulo}</span>

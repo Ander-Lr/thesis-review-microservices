@@ -116,11 +116,17 @@ export type SugerenciaArea = { codigo: string; nombre: string; coincidencias: st
 
 export type AreaDocente = { area: string; nombre: string; prioridad: number };
 
+export type MateriaDocente = { nrc: string; codigo: string; nombre: string; pao: number; area: string | null; area_nombre: string | null };
+
+export type CargaDocente = MateriaDocente & { docente: string; correo: string };
+
 export type PerfilDocente = {
   correo: string;
   nombre: string;
   titulos: { titulo: string; nivel: string; campo: string | null }[];
   areas: AreaDocente[];
+  materias: MateriaDocente[];
+  estudiantes_uic: number;
 };
 
 export type Candidato = {
@@ -131,7 +137,9 @@ export type Candidato = {
   afinidad: string;
   areas: AreaDocente[];
   titulos: { titulo: string; nivel: string }[];
+  materias: { nrc: string; nombre: string; pao: number }[];
   carga: number;
+  estudiantes_uic: number;
   propuesto: boolean;
 };
 

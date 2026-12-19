@@ -31,11 +31,32 @@ class AreaDocente(BaseModel):
     prioridad: int
 
 
+class MateriaDocente(BaseModel):
+    nrc: str
+    codigo: str
+    nombre: str
+    pao: int
+    area: str | None
+    area_nombre: str | None
+
+
 class PerfilSalida(BaseModel):
     correo: str
     nombre: str
     titulos: list[TituloSalida]
     areas: list[AreaDocente]
+    # Materias que dicta en el periodo vigente y estudiantes de titulación que tutoriza
+    materias: list[MateriaDocente]
+    estudiantes_uic: int
+
+
+class CargaSalida(MateriaDocente):
+    docente: str
+    correo: str
+
+
+class AreaDeMateria(BaseModel):
+    area: str | None = Field(default=None, max_length=10)
 
 
 class AreaAsignada(BaseModel):

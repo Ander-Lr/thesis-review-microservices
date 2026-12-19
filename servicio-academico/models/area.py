@@ -29,7 +29,7 @@ class TituloDocente(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     correo = Column(String(120), ForeignKey("perfiles_docentes.correo"), nullable=False)
     titulo = Column(String(200), nullable=False)
-    nivel = Column(String(20), nullable=False)  # grado, especializacion, maestria o doctorado
+    nivel = Column(String(20), nullable=False)  # grado, diplomado, especializacion, maestria o doctorado
     # Campo de conocimiento tal como figura en el certificado del SNIESE
     campo = Column(String(80), nullable=True)
 
@@ -42,3 +42,33 @@ class DocenteArea(Base):
     correo = Column(String(120), ForeignKey("perfiles_docentes.correo"), nullable=False)
     area = Column(String(10), ForeignKey("areas.codigo"), nullable=False)
     prioridad = Column(Integer, nullable=False)
+
+
+# Materia de la malla; su área sirve para saber en qué está fuerte quien la dicta
+class Asignatura(Base):
+    __tablename__ = "asignaturas"
+    codigo = Column(String(20), primary_key=True)
+    nombre = Column(String(120), nullable=False)
+    area = Column(String(10), ForeignKey("areas.codigo"), nullable=True)
+
+
+# Distributivo del periodo: qué docente dicta cada NRC
+class CargaDocente(Base):
+    __tablename__ = "carga_docente"
+    __table_args__ = (UniqueConstraint("periodo", "nrc"),)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    periodo = Column(String(10), nullable=False)
+    nrc = Column(String(10), nullable=False)
+    pao = Column(Integer, nullable=False)
+    asignatura = Column(String(20), ForeignKey("asignaturas.codigo"), nullable=False)
+    correo = Column(String(120), ForeignKey("perfiles_docentes.correo"), nullable=False)
+
+
+# Estudiantes de la unidad de integración curricular que tutoriza cada docente en el periodo
+class TutoriaUIC(Base):
+    __tablename__ = "tutorias_uic"
+    __table_args__ = (UniqueConstraint("periodo", "correo"),)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    periodo = Column(String(10), nullable=False)
+    correo = Column(String(120), ForeignKey("perfiles_docentes.correo"), nullable=False)
+    estudiantes = Column(Integer, nullable=False)

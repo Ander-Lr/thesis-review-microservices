@@ -21,10 +21,10 @@ def cliente_como(usuario):
 def test_catalogo_y_perfiles_de_la_semilla():
     with cliente_como(DIRECTOR) as c:
         areas = {a["codigo"]: a for a in c.get("/api/areas").json()}
-        assert set(areas) == {"SOF", "DAT", "SEG", "RED", "GTI", "DEV"}
+        assert set(areas) == {"SOF", "WEB", "DAT", "SEG", "RED", "GTI", "DEV"}
         assert areas["DAT"]["codigo_unesco"] == "1203.04" and areas["SEG"]["codigo_unesco"] is None
         perfiles = c.get("/api/docentes/perfiles").json()
-        assert len(perfiles) == 8
+        assert len(perfiles) == 9
         narvaez = next(p for p in perfiles if p["correo"].startswith("ggnarvaez@"))
         assert [(a["area"], a["prioridad"]) for a in narvaez["areas"]] == [("RED", 1), ("SEG", 2)]
         assert any("Ciberseguridad" in t["titulo"] for t in narvaez["titulos"])
@@ -33,7 +33,7 @@ def test_catalogo_y_perfiles_de_la_semilla():
 def test_filtra_perfiles_por_area():
     with cliente_como(DIRECTOR) as c:
         seguridad = {p["correo"].split("@")[0] for p in c.get("/api/docentes/perfiles", params={"area": "SEG"}).json()}
-        assert seguridad == {"kjchuquitarco", "ggnarvaez"}
+        assert seguridad == {"kjchuquitarco", "ggnarvaez", "adnunez1"}
 
 
 def test_sugiere_area_segun_el_tema():
@@ -59,3 +59,23 @@ def test_solo_el_administrador_cambia_areas_y_con_una_principal():
         bueno = {"areas": [{"area": "SOF", "prioridad": 1}, {"area": "DEV", "prioridad": 2}]}
         r = c.put(f"/api/docentes/perfiles/{correo}/areas", json=bueno)
         assert r.status_code == 200 and [a["area"] for a in r.json()["areas"]] == ["SOF", "DEV"]
+
+
+def test_carga_del_periodo_da_materias_y_tutorias():
+    with cliente_como(DIRECTOR) as c:
+        perfiles = {p["correo"].split("@")[0]: p for p in c.get("/api/docentes/perfiles").json()}
+        assert {m["nombre"] for m in perfiles["adnunez1"]["materias"]} == {"Internetworking", "Seguridad informática"}
+        assert perfiles["ggnarvaez"]["estudiantes_uic"] == 3 and perfiles["cacoronel"]["estudiantes_uic"] == 0
+        assert {m["area"] for m in perfiles["cacoronel"]["materias"]} == {"DEV"}
+        carga = c.get("/api/carga-docente").json()
+        assert len(carga) == 18 and carga[0]["pao"] == 2
+
+
+def test_solo_el_administrador_cambia_el_area_de_una_materia():
+    with cliente_como(DIRECTOR) as c:
+        assert c.put("/api/asignaturas/COMP-A0I11/area", json={"area": "DAT"}).status_code == 403
+    with cliente_como(ADMIN) as c:
+        assert c.put("/api/asignaturas/NO-EXISTE/area", json={"area": "DAT"}).status_code == 404
+        assert c.put("/api/asignaturas/COMP-A0I11/area", json={"area": "XYZ"}).status_code == 400
+        r = c.put("/api/asignaturas/COMP-A0I11/area", json={"area": "DAT"})
+        assert r.status_code == 200 and r.json()[0]["area"] == "DAT"

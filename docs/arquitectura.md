@@ -148,10 +148,16 @@ La prueba de punta a punta comprueba ambos caminos: con 15 % de similitud se eje
 * Los títulos se guardan con el campo que dice el certificado de la SENESCYT. Los certificados mezclan CINE 2013 con la clasificación anterior, por eso ese campo se guarda tal cual y no como un código.
 * Cada docente tiene un área principal y hasta tres secundarias, que el administrador puede ajustar.
 
+**Carga docente.** El servicio también guarda el distributivo del periodo (202651): qué docente dicta cada NRC y el área de cada materia técnica. Las materias de ciencias básicas y formación general no cuentan. Se guarda además cuántos estudiantes de la UIC tutoriza cada docente. El administrador puede corregir el área de una materia, y eso cambia la afinidad de quien la dicta. Lo que un docente dicta en el periodo dice mejor en qué está fuerte que sus títulos, que pueden ser de hace años.
+
 **Propuesta automática.** `servicio-trabajos/src/dominio/revisores.ts` arma la propuesta con una función pura y probada:
 
-1. Ordena a los docentes de la carrera por afinidad con el área del trabajo: primero la principal, luego la secundaria y al final los que no tienen el área.
-2. Desempata por cuántas tesis activas ya revisan, y después por nombre.
+1. Ordena a los docentes de la carrera por afinidad con el área del trabajo:
+   1. Quienes dictan este periodo una materia del área.
+   2. Quienes tienen el área como principal por sus títulos.
+   3. Quienes la tienen como secundaria.
+   4. Al final, los que no tienen relación con el área. A estos no se los propone; solo el director puede elegirlos, con motivo.
+2. Desempata por la carga de cada docente: tesis activas que revisa más estudiantes de la UIC que tutoriza. Después desempata por nombre.
 3. Excluye al tutor, al oponente y a los estudiantes del trabajo.
 4. Propone a los dos primeros que tengan afinidad.
 

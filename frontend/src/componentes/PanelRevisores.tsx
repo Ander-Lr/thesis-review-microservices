@@ -5,7 +5,7 @@ import { useAvisos } from './Avisos';
 import { Modal } from './Modal';
 
 const ESTADOS_CON_REVISORES = ['version_final', 'revision_oponente', 'sustentacion_programada'];
-const COLOR_AFINIDAD: Record<number, string> = { 1: 'bg-light-success', 2: 'bg-light-info', 3: 'bg-light-secondary' };
+const COLOR_AFINIDAD: Record<number, string> = { 1: 'bg-light-success', 2: 'bg-light-info', 3: 'bg-light-info', 4: 'bg-light-secondary' };
 
 type Props = { trabajo: Trabajo; esDirector: boolean; alCambiar: () => void };
 
@@ -93,7 +93,8 @@ function ElegirRevisores({ trabajo, alCerrar, alGuardar }: { trabajo: Trabajo; a
     <Modal titulo="Elegir revisores" ancho alCerrar={alCerrar}>
       <form className="d-grid gap-3" onSubmit={confirmar}>
         <p className="mb-0">
-          El sistema ordenó a los docentes por afinidad con el área del trabajo y por cuántas tesis revisan ahora.
+          El sistema pone primero a quienes dictan este periodo materias del área del trabajo, luego a quienes tienen títulos en ella,
+          y entre ellos a quienes tienen menos tesis a cargo.
           Los <strong>{requeridos} primeros</strong> ya vienen marcados; puede aceptar o elegir otros.
         </p>
         {propuesta.aviso && <div className="alert alert-warning py-2 mb-0"><i className="ph ph-warning me-1" />{propuesta.aviso}</div>}
@@ -137,6 +138,9 @@ function TarjetaCandidato({ c, marcado, bloqueado, alAlternar }: PropsTarjeta) {
           {c.propuesto && <span className="badge bg-primary"><i className="ph ph-sparkle me-1" />Propuesto</span>}
           <span className={`badge ${COLOR_AFINIDAD[c.prioridad]}`}>{c.afinidad}</span>
         </span>
+        {c.materias.length > 0 && (
+          <span className="d-block small mt-1"><i className="ph ph-chalkboard me-1 text-success" />Dicta {c.materias.map((m) => `${m.nombre} (PAO ${m.pao})`).join(', ')}</span>
+        )}
         {c.titulos.length > 0 && (
           <span className="d-block small text-muted mt-1">{c.titulos.map((t) => t.titulo).join(' · ')}</span>
         )}
@@ -144,9 +148,9 @@ function TarjetaCandidato({ c, marcado, bloqueado, alAlternar }: PropsTarjeta) {
           {c.areas.map((a) => <span key={a.area} className="badge bg-light-secondary">{a.nombre}{a.prioridad === 1 ? ' (principal)' : ''}</span>)}
         </span>
       </span>
-      <span className="text-end flex-shrink-0">
-        <span className="d-block f-w-600">{c.carga}</span>
-        <small className="text-muted">en revisión</small>
+      <span className="text-end flex-shrink-0 small">
+        <span className="d-block"><span className="f-w-600">{c.carga}</span> <span className="text-muted">en revisión</span></span>
+        <span className="d-block"><span className="f-w-600">{c.estudiantes_uic}</span> <span className="text-muted">tutorías UIC</span></span>
       </span>
     </label>
   );

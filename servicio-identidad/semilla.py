@@ -18,6 +18,7 @@ USUARIOS = [
     ("vimartinez1@espe.edu.ec", "Verónica Isabel Martínez Cepeda", "docente", [("docente", 2)]),
     ("kjchuquitarco@espe.edu.ec", "Kevin Jair Chuquitarco Velasco", "docente", [("docente", 2)]),
     ("ggnarvaez@espe.edu.ec", "Gabriel Gustavo Narváez Chiliguano", "docente", [("docente", 2)]),
+    ("cacoronel@espe.edu.ec", "Christian Alfredo Coronel Guerrero", "docente", [("docente", 2)]),
     ("dsalazar@espe.edu.ec", "Diana Salazar", "docente", [("director_carrera", 1), ("docente", 1)]),
     ("biblioteca@espe.edu.ec", "Biblioteca ESPE", "personal", [("biblioteca", None)]),
     ("admin@espe.edu.ec", "Administrador del sistema", "personal", [("administrador", None)]),
