@@ -135,10 +135,11 @@ id_de = {p["correo"]: p["id"] for p in estudiantes + docentes}
 print("Trabajo y asignaciones")
 codigo, trabajo = llamar("POST", "/trabajos", director, {
     "titulo": "Sistema de revisión de tesis con microservicios", "periodo": "2026 II",
+    "area": "SOF",
     "estudiantes": [id_de["atorres@espe.edu.ec"], id_de["lparedes@espe.edu.ec"]]})
 comprobar("El director crea el trabajo", codigo == 201, trabajo)
 tid = trabajo["id"]
-codigo, _ = llamar("POST", "/trabajos", estudiante, {"titulo": "Trabajo creado por un estudiante", "periodo": "2026 II", "estudiantes": [1]})
+codigo, _ = llamar("POST", "/trabajos", estudiante, {"titulo": "Trabajo creado por un estudiante", "periodo": "2026 II", "area": "SOF", "estudiantes": [1]})
 comprobar("Un estudiante no puede crear trabajos", codigo == 403)
 llamar("POST", f"/trabajos/{tid}/asignaciones", director, {"rol": "tutor", "docente_id": id_de["cvega@espe.edu.ec"]})
 codigo, _ = llamar("POST", f"/trabajos/{tid}/asignaciones", director, {"rol": "oponente", "docente_id": id_de["rmora@espe.edu.ec"]})
