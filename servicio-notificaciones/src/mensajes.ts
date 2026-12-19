@@ -24,6 +24,8 @@ export function mensajeDe(evento: Evento): string | null {
     switch (evento.tipo) {
         case "trabajo.creado": return "Se registró tu trabajo de integración curricular";
         case "trabajo.asignacion_registrada": return `${d.docente?.nombre} fue asignado como ${d.rol}`;
+        case "trabajo.revisores_asignados":
+            return `Se asignaron como revisores a ${(d.revisores ?? []).map((r: { nombre: string }) => r.nombre).join(" y ")}`;
         case "trabajo.estado_cambiado": return `El trabajo pasó a ${NOMBRES_ESTADO[d.hacia] ?? d.hacia}`;
         case "version.cargada": return `Nueva versión ${d.numero} cargada por ${evento.actor.nombre}`;
         case "version.pdf_listo": return `El PDF de la versión ${d.numero} está listo para revisión`;

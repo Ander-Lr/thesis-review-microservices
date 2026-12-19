@@ -129,6 +129,7 @@ services:
       DATABASE_URL: postgres://trabajos:${TRABAJOS_DB_CLAVE}@postgres:5432/trabajos
       RABBITMQ_URL: amqp://tesis:${RABBITMQ_CLAVE}@rabbitmq:5672
       IDENTIDAD_URL: http://servicio-identidad:8000
+      ACADEMICO_URL: http://servicio-academico:8000
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
