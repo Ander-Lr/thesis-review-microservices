@@ -25,6 +25,7 @@ jobs:
       - run: python -c "import main"
         env:
           DATABASE_URL: sqlite:///prueba.db
+      - run: python -m pytest -q tests
 
   # Si las pruebas fallan no se construye ni se publica la imagen
   imagen:

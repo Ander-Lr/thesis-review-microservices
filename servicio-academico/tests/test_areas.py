@@ -1,0 +1,61 @@
+import os
+
+BASE = "./prueba_academico.db"
+if os.path.exists(BASE):
+    os.remove(BASE)
+os.environ["DATABASE_URL"] = "sqlite:///" + BASE
+
+from fastapi.testclient import TestClient  # noqa
+from config.seguridad import usuario_actual  # noqa
+from main import app  # noqa
+
+ADMIN = {"sub": "1", "roles": ["administrador"], "carrera_id": None}
+DIRECTOR = {"sub": "2", "roles": ["director_carrera", "docente"], "carrera_id": 2}
+
+
+def cliente_como(usuario):
+    app.dependency_overrides[usuario_actual] = lambda: usuario
+    return TestClient(app)
+
+
+def test_catalogo_y_perfiles_de_la_semilla():
+    with cliente_como(DIRECTOR) as c:
+        areas = {a["codigo"]: a for a in c.get("/api/areas").json()}
+        assert set(areas) == {"SOF", "DAT", "SEG", "RED", "GTI", "DEV"}
+        assert areas["DAT"]["codigo_unesco"] == "1203.04" and areas["SEG"]["codigo_unesco"] is None
+        perfiles = c.get("/api/docentes/perfiles").json()
+        assert len(perfiles) == 8
+        narvaez = next(p for p in perfiles if p["correo"].startswith("gnarvaez"))
+        assert [(a["area"], a["prioridad"]) for a in narvaez["areas"]] == [("RED", 1), ("SEG", 2)]
+        assert any("Ciberseguridad" in t["titulo"] for t in narvaez["titulos"])
+
+
+def test_filtra_perfiles_por_area():
+    with cliente_como(DIRECTOR) as c:
+        seguridad = {p["correo"].split(".")[0] for p in c.get("/api/docentes/perfiles", params={"area": "SEG"}).json()}
+        assert seguridad == {"kchuquitarco", "gnarvaez"}
+
+
+def test_sugiere_area_segun_el_tema():
+    with cliente_como(DIRECTOR) as c:
+        titulo = ("Desarrollo de un modelo basado en aprendizaje automático para la detección y mitigación "
+                  "de tráfico de botnets en redes IoT")
+        sugerencias = c.get("/api/areas/sugerencia", params={"titulo": titulo}).json()
+        codigos = [s["codigo"] for s in sugerencias]
+        assert set(codigos[:3]) >= {"SEG", "RED"} and "DAT" in codigos
+        assert "botnets" in next(s for s in sugerencias if s["codigo"] == "SEG")["coincidencias"]
+        assert c.get("/api/areas/sugerencia", params={"titulo": "Historia del arte colonial"}).json() == []
+
+
+def test_solo_el_administrador_cambia_areas_y_con_una_principal():
+    correo = "ppuente.demo@espe.edu.ec"
+    with cliente_como(DIRECTOR) as c:
+        assert c.put(f"/api/docentes/perfiles/{correo}/areas", json={"areas": [{"area": "SOF", "prioridad": 1}]}).status_code == 403
+    with cliente_como(ADMIN) as c:
+        malo = {"areas": [{"area": "SOF", "prioridad": 2}]}
+        assert c.put(f"/api/docentes/perfiles/{correo}/areas", json=malo).status_code == 422
+        inexistente = {"areas": [{"area": "XYZ", "prioridad": 1}]}
+        assert c.put(f"/api/docentes/perfiles/{correo}/areas", json=inexistente).status_code == 400
+        bueno = {"areas": [{"area": "SOF", "prioridad": 1}, {"area": "DEV", "prioridad": 2}]}
+        r = c.put(f"/api/docentes/perfiles/{correo}/areas", json=bueno)
+        assert r.status_code == 200 and [a["area"] for a in r.json()["areas"]] == ["SOF", "DEV"]
