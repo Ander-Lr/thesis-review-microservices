@@ -13,6 +13,8 @@ export async function crearTablas() {
             estado VARCHAR(30) NOT NULL DEFAULT 'perfil_aprobado',
             creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
         );
+        -- Area de conocimiento del tema; se agrega aparte para bases creadas antes de este cambio
+        ALTER TABLE trabajos ADD COLUMN IF NOT EXISTS area VARCHAR(10);
         CREATE TABLE IF NOT EXISTS estudiantes_trabajo (
             trabajo_id INT NOT NULL REFERENCES trabajos(id),
             usuario_id INT NOT NULL,

@@ -2,7 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ErrorNegocio } from "../config/circuito";
 import { autenticar } from "../config/seguridad";
 import { siguientesEstados } from "../dominio/ciclo_vida";
+import { mismaSeleccion, proponerRevisores, REVISORES_POR_TRABAJO } from "../dominio/revisores";
 import * as ctrl from "../controllers/trabajo.controller";
+import { listarAreas, perfilesDocentes } from "../controllers/academico.client";
 import { buscarPersonas } from "../controllers/identidad.client";
 import { ejecutarGraphql } from "../graphql/busqueda";
 
@@ -21,6 +23,22 @@ async function cargarTrabajo(request: FastifyRequest<ConId>) {
     return { trabajo, roles };
 }
 
+async function validarArea(token: string, area: string) {
+    const areas = await listarAreas(token);
+    if (!areas.some((a) => a.codigo === area)) throw new ErrorNegocio(400, "El área de conocimiento no existe");
+}
+
+// Candidatos ordenados por afinidad con el área y por carga; se recalcula en el servidor al confirmar
+async function candidatosDe(request: FastifyRequest, trabajo: ctrl.Trabajo) {
+    if (!trabajo.area) throw new ErrorNegocio(409, "Primero asigne el área de conocimiento del trabajo");
+    const [docentes, perfiles, cargas] = await Promise.all([
+        buscarPersonas(request.usuario.token, "docente"),
+        perfilesDocentes(request.usuario.token),
+        ctrl.cargasDeRevisores(),
+    ]);
+    return proponerRevisores({ area: trabajo.area, docentes, perfiles, cargas, excluidos: ctrl.excluidosDeRevision(trabajo) });
+}
+
 function exigirDirector(request: FastifyRequest) {
     if (!request.usuario.roles.includes("director_carrera") || request.usuario.carrera_id === null) {
         throw new ErrorNegocio(403, "Solo el director de carrera puede hacer esta acción");
@@ -34,22 +52,24 @@ export async function trabajoRouter(app: FastifyInstance) {
         return ctrl.listar(request.usuario, request.query);
     });
 
-    app.post<{ Body: { titulo: string; periodo: string; nrc?: string; estudiantes: number[] } }>("/trabajos", {
+    app.post<{ Body: { titulo: string; periodo: string; nrc?: string; area: string; estudiantes: number[] } }>("/trabajos", {
         schema: {
             body: {
                 type: "object",
-                required: ["titulo", "periodo", "estudiantes"],
+                required: ["titulo", "periodo", "area", "estudiantes"],
                 additionalProperties: false,
                 properties: {
                     titulo: { type: "string", minLength: 10, maxLength: 300 },
                     periodo: { type: "string", minLength: 2, maxLength: 20 },
                     nrc: { type: "string", maxLength: 20 },
+                    area: { type: "string", minLength: 1, maxLength: 10 },
                     estudiantes: { type: "array", minItems: 1, maxItems: 2, uniqueItems: true, items: { type: "integer" } },
                 },
             },
         },
     }, async (request, reply) => {
         exigirDirector(request);
+        await validarArea(request.usuario.token, request.body.area);
         const disponibles = await buscarPersonas(request.usuario.token, "estudiante");
         const estudiantes = request.body.estudiantes.map((id) => disponibles.find((p) => p.id === id));
         if (estudiantes.some((e) => !e)) throw new ErrorNegocio(400, "Algún estudiante no pertenece a la carrera");
@@ -98,7 +118,7 @@ export async function trabajoRouter(app: FastifyInstance) {
                 required: ["rol", "docente_id"],
                 additionalProperties: false,
                 properties: {
-                    rol: { type: "string", enum: ["tutor", "oponente", "tribunal"] },
+                    rol: { type: "string", enum: ["tutor", "oponente"] },
                     docente_id: { type: "integer" },
                 },
             },
@@ -110,6 +130,65 @@ export async function trabajoRouter(app: FastifyInstance) {
         const docente = docentes.find((d) => d.id === request.body.docente_id);
         if (!docente) throw new ErrorNegocio(400, "El docente no pertenece a la carrera");
         return reply.code(201).send(await ctrl.asignar(trabajo, request.body.rol, docente, request.usuario, correlacion(request)));
+    });
+
+    app.put<ConId & { Body: { area: string } }>("/trabajos/:id/area", {
+        schema: {
+            body: {
+                type: "object",
+                required: ["area"],
+                additionalProperties: false,
+                properties: { area: { type: "string", minLength: 1, maxLength: 10 } },
+            },
+        },
+    }, async (request) => {
+        exigirDirector(request);
+        const { trabajo } = await cargarTrabajo(request);
+        await validarArea(request.usuario.token, request.body.area);
+        return ctrl.cambiarArea(trabajo, request.body.area, request.usuario, correlacion(request));
+    });
+
+    // Propuesta automatica: el director ve a los candidatos con sus titulos y carga antes de aceptar
+    app.get<ConId>("/trabajos/:id/revisores/candidatos", async (request) => {
+        exigirDirector(request);
+        const { trabajo } = await cargarTrabajo(request);
+        const candidatos = await candidatosDe(request, trabajo);
+        const propuestos = candidatos.filter((c) => c.propuesto).length;
+        return {
+            area: trabajo.area,
+            requeridos: REVISORES_POR_TRABAJO,
+            candidatos,
+            aviso: propuestos < REVISORES_POR_TRABAJO
+                ? `Solo ${propuestos} docente(s) tienen esta área; elija al resto según su criterio y explique el motivo`
+                : null,
+        };
+    });
+
+    app.post<ConId & { Body: { docentes: number[]; motivo?: string } }>("/trabajos/:id/revisores", {
+        schema: {
+            body: {
+                type: "object",
+                required: ["docentes"],
+                additionalProperties: false,
+                properties: {
+                    docentes: { type: "array", minItems: REVISORES_POR_TRABAJO, maxItems: REVISORES_POR_TRABAJO, uniqueItems: true, items: { type: "integer" } },
+                    motivo: { type: "string", maxLength: 500 },
+                },
+            },
+        },
+    }, async (request, reply) => {
+        exigirDirector(request);
+        const { trabajo } = await cargarTrabajo(request);
+        const candidatos = await candidatosDe(request, trabajo);
+        const elegidos = request.body.docentes.map((id) => candidatos.find((c) => c.docente_id === id));
+        if (elegidos.some((c) => !c)) throw new ErrorNegocio(400, "Algún docente no puede revisar este trabajo");
+        const propuesta = candidatos.filter((c) => c.propuesto).map((c) => c.docente_id);
+        const segunPropuesta = mismaSeleccion(request.body.docentes, propuesta);
+        const motivo = request.body.motivo?.trim() || null;
+        // Apartarse de la propuesta es valido, pero queda justificado en la auditoria
+        if (!segunPropuesta && !motivo) throw new ErrorNegocio(400, "Explique por qué cambia la propuesta automática");
+        const revisores = elegidos.map((c) => ({ id: c!.docente_id, nombre: c!.nombre, correo: c!.correo, tipo: "docente" }));
+        return reply.code(201).send(await ctrl.asignarRevisores(trabajo, revisores, segunPropuesta, motivo, request.usuario, correlacion(request)));
     });
 
     app.get<ConId>("/trabajos/:id/transiciones", async (request) => {
