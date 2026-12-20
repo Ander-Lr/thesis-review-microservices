@@ -65,6 +65,15 @@ export function requisitoPendiente(hacia: string, contexto: { revisores: number;
     return null;
 }
 
+// Con el acta cerrada ya hay una nota: tutor, oponente, revisores y área quedan fijos
+export const ESTADOS_CON_ACTA = ["calificado", "expediente_enviado", "publicado"];
+
+export function motivoEquipoFijo(estado: string): string | null {
+    return ESTADOS_CON_ACTA.includes(estado)
+        ? "El trabajo ya fue calificado: no se pueden cambiar el tutor, el oponente, los revisores ni el área"
+        : null;
+}
+
 export function siguientesEstados(desde: string, roles: string[]): string[] {
     return Object.entries(TRANSICIONES)
         .filter(([clave, permitidos]) => clave.startsWith(`${desde}>`) && roles.some((r) => permitidos.includes(r)))

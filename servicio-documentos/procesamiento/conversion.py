@@ -389,22 +389,22 @@ def pdf_libreoffice(contenido: bytes):
 
 def sellar(pdf: bytes, numero_version, huella):
     """Agrega al pie de cada página la versión, la huella y el número de página; devuelve el PDF y sus páginas"""
-    lector = PdfReader(io.BytesIO(pdf))
-    escritor = PdfWriter()
-    for numero, pagina in enumerate(lector.pages, start=1):
+    # Las páginas se copian primero al escritor: pypdf 7 solo permite mezclar páginas que ya le pertenecen
+    escritor = PdfWriter(clone_from=io.BytesIO(pdf))
+    total = len(escritor.pages)
+    for numero, pagina in enumerate(escritor.pages, start=1):
         ancho, alto = float(pagina.mediabox.width), float(pagina.mediabox.height)
         capa = io.BytesIO()
         lienzo = canvas.Canvas(capa, pagesize=(ancho, alto))
         lienzo.setFont("Helvetica", 7)
         lienzo.setFillColor(colors.grey)
         lienzo.drawString(1.5 * cm, 0.6 * cm, f"Versión {numero_version}   Huella {huella[:16]}")
-        lienzo.drawRightString(ancho - 1.5 * cm, 0.6 * cm, f"Página {numero} de {len(lector.pages)}")
+        lienzo.drawRightString(ancho - 1.5 * cm, 0.6 * cm, f"Página {numero} de {total}")
         lienzo.save()
         pagina.merge_page(PdfReader(capa).pages[0])
-        escritor.add_page(pagina)
     salida = io.BytesIO()
     escritor.write(salida)
-    return salida.getvalue(), len(lector.pages)
+    return salida.getvalue(), total
 
 
 def prerevision(parrafos, paginas, minimo, maximo):

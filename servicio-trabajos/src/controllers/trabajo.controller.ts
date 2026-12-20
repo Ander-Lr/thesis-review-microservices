@@ -3,7 +3,7 @@ import { ErrorNegocio } from "../config/circuito";
 import { crearEvento, type Actor } from "../config/eventos";
 import type { Usuario } from "../config/seguridad";
 import { ESTADOS_PARA_CALIFICAR, notaDe, RUBRICA, resumir, type Componente, type Registro } from "../dominio/calificacion";
-import { requisitoPendiente, validarTransicion } from "../dominio/ciclo_vida";
+import { ESTADOS_CON_ACTA, motivoEquipoFijo, requisitoPendiente, validarTransicion } from "../dominio/ciclo_vida";
 import { ESTADOS_CON_REVISORES, REVISORES_POR_TRABAJO } from "../dominio/revisores";
 import type { Persona } from "./identidad.client";
 
@@ -104,7 +104,13 @@ export async function crear(usuario: Usuario, datos: NuevoTrabajo, estudiantes: 
     return obtener(id);
 }
 
+function exigirEquipoAbierto(trabajo: Trabajo) {
+    const motivo = motivoEquipoFijo(trabajo.estado);
+    if (motivo) throw new ErrorNegocio(409, motivo);
+}
+
 export async function asignar(trabajo: Trabajo, rol: string, docente: Persona, usuario: Usuario, correlacion?: string) {
+    exigirEquipoAbierto(trabajo);
     if (trabajo.estudiantes.some((e) => e.id === docente.id)) {
         throw new ErrorNegocio(400, "Un estudiante del trabajo no puede ser su evaluador");
     }
@@ -155,6 +161,7 @@ export async function cambiarEstado(trabajoId: number, hacia: string, roles: str
 }
 
 export async function cambiarArea(trabajo: Trabajo, area: string, usuario: Usuario, correlacion?: string) {
+    exigirEquipoAbierto(trabajo);
     await db.begin(async (tx) => {
         await tx`UPDATE trabajos SET area = ${area} WHERE id = ${trabajo.id}`;
         await guardarEvento(tx, "trabajo.area_asignada", trabajo.id, usuario, { anterior: trabajo.area, area }, correlacion);
@@ -209,15 +216,19 @@ export async function asignarRevisores(trabajo: Trabajo, revisores: Persona[], s
     return obtener(trabajo.id);
 }
 
-// Estados en que el acta de calificación ya está cerrada
-const ESTADOS_CON_ACTA = ["calificado", "expediente_enviado", "publicado"];
-
 type Calificacion = Registro & { docente_nombre: string; puntajes: Record<string, number>; observacion: string | null; actualizado_en: string };
+
+// El driver puede entregar el JSONB como texto; se convierte hasta tener el objeto
+function comoObjeto(valor: unknown): Record<string, number> {
+    let actual = valor;
+    for (let i = 0; i < 2 && typeof actual === "string"; i++) actual = JSON.parse(actual);
+    return actual && typeof actual === "object" ? (actual as Record<string, number>) : {};
+}
 
 async function calificacionesDe(tx: any, trabajoId: number): Promise<Calificacion[]> {
     const filas = await tx`SELECT componente, docente_id, docente_nombre, puntajes, nota, observacion, actualizado_en
                            FROM calificaciones WHERE trabajo_id = ${trabajoId} ORDER BY componente, docente_nombre`;
-    return filas.map((f: any) => ({ ...f, nota: Number(f.nota) }));
+    return filas.map((f: any) => ({ ...f, nota: Number(f.nota), puntajes: comoObjeto(f.puntajes) }));
 }
 
 async function vigentes(tx: any, trabajoId: number): Promise<{ tutor: number | null; revisores: number[] }> {
