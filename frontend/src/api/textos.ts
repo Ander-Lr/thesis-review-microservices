@@ -18,6 +18,7 @@ export const ROLES: Record<string, string> = {
   oponente: 'Revisor oponente',
   revisor: 'Revisor',
   director_carrera: 'Director de carrera',
+  director_departamento: 'Director de departamento',
   biblioteca: 'Biblioteca',
   administrador: 'Administrador',
 };

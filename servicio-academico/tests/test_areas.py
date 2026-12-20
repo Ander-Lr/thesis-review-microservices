@@ -79,3 +79,26 @@ def test_solo_el_administrador_cambia_el_area_de_una_materia():
         assert c.put("/api/asignaturas/COMP-A0I11/area", json={"area": "XYZ"}).status_code == 400
         r = c.put("/api/asignaturas/COMP-A0I11/area", json={"area": "DAT"})
         assert r.status_code == 200 and r.json()[0]["area"] == "DAT"
+
+
+def test_horas_y_retiro_de_cuentas_de_prueba_en_una_base_existente():
+    from config.database import SessionLocal
+    from models.area import CargaDocente, DocenteArea, PerfilDocente
+    from semilla_areas import cargar_areas
+
+    with cliente_como(DIRECTOR):
+        pass
+    with SessionLocal() as db:
+        # Simula una base de antes: un perfil .demo y horas sin cargar
+        db.add(PerfilDocente(correo="gnarvaez.demo@espe.edu.ec", nombre="Gabriel Gustavo Narváez Chiliguano"))
+        db.flush()
+        db.add(DocenteArea(correo="gnarvaez.demo@espe.edu.ec", area="RED", prioridad=1))
+        db.query(CargaDocente).update({CargaDocente.horas: None})
+        db.commit()
+        cargar_areas(db)
+        assert db.get(PerfilDocente, "gnarvaez.demo@espe.edu.ec") is None
+    with cliente_como(DIRECTOR) as c:
+        perfiles = {p["correo"].split("@")[0]: p for p in c.get("/api/docentes/perfiles").json()}
+        assert perfiles["ggnarvaez"]["horas_semanales"] == 16
+        assert perfiles["cacoronel"]["horas_semanales"] == 8
+        assert all(f["horas"] for f in c.get("/api/carga-docente").json())

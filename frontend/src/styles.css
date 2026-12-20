@@ -136,3 +136,17 @@
 .observar-bloque { position: absolute; top: 10px; right: 10px; opacity: 0; transition: opacity 0.15s; }
 .figura-doc:hover .observar-bloque, .tabla-doc:hover .observar-bloque, .observar-bloque:focus { opacity: 1; }
 .texto p.pie-doc { font-size: 0.85rem; font-style: italic; color: var(--bs-secondary-color); }
+
+/* Tarjetas que filtran con un clic: se ven como tarjeta y se comportan como botón */
+.tarjeta-filtro { border: 1px solid transparent; transition: border-color .15s, box-shadow .15s; }
+.tarjeta-filtro:hover { border-color: var(--bs-primary-border-subtle); }
+.tarjeta-filtro.activa { border-color: var(--bs-primary); box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .12); }
+.tarjeta-filtro:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+
+/* Campo de búsqueda con la lupa dentro */
+.buscador { position: relative; min-width: 240px; }
+.buscador .ph { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); pointer-events: none; }
+.buscador .form-control { padding-left: 32px; }
+
+/* Carga laboral del docente: el número es lo primero que se lee */
+.carga-docente .carga-horas { font-size: 1.6rem; font-weight: 600; line-height: 1; color: var(--bs-heading-color); }

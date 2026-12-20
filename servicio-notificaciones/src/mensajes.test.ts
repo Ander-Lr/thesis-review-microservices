@@ -19,4 +19,7 @@ describe("mensajes", () => {
         const revisores = [{ nombre: "Kevin Chuquitarco" }, { nombre: "Gabriel Narváez" }];
         expect(mensajeDe(evento("trabajo.revisores_asignados", { revisores }))).toBe("Se asignaron como revisores a Kevin Chuquitarco y Gabriel Narváez");
     });
+    test("al cerrar el acta avisa la nota final", () => {
+        expect(mensajeDe(evento("trabajo.estado_cambiado", { hacia: "calificado", nota_final: 16.9 }))).toBe("El trabajo fue calificado con 16,90 sobre 20");
+    });
 });

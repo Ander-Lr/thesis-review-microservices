@@ -10,6 +10,7 @@ export const GUIAS: Record<string, Guia> = {
       'En Versiones suba su documento en Word o LaTeX mientras el trabajo esté "En desarrollo".',
       'En Revisión responda cada observación y márquela como atendida al subir la siguiente versión.',
       'La campana le avisa cuando su tutor comenta o el trabajo cambia de estado.',
+      'Después de la sustentación vea su nota final en la pestaña Calificación.',
     ],
   },
   docente: {
@@ -20,6 +21,7 @@ export const GUIAS: Record<string, Guia> = {
       'En Versiones revise el documento; como tutor registre el porcentaje de similitud.',
       'En Revisión seleccione un párrafo para crear una observación con su severidad.',
       'Verifique las observaciones atendidas y emita el dictamen cuando la versión esté lista.',
+      'En Calificación: como tutor califique el trabajo escrito y como revisor la exposición oral el día de la sustentación.',
     ],
   },
   director_carrera: {
@@ -31,6 +33,7 @@ export const GUIAS: Record<string, Guia> = {
       'Abra el trabajo y asigne tutor y oponente.',
       'Cuando el tutor apruebe la versión final, acepte o cambie los dos revisores que propone el sistema.',
       'Avance el estado con los botones "Pasar a…"; el sistema solo muestra los pasos permitidos.',
+      'Tras la sustentación revise en Calificación que estén las tres notas y cierre el acta pasando a "Calificado".',
       'Consulte Auditoría para saber quién hizo cada cambio.',
     ],
   },

@@ -116,7 +116,7 @@ export type SugerenciaArea = { codigo: string; nombre: string; coincidencias: st
 
 export type AreaDocente = { area: string; nombre: string; prioridad: number };
 
-export type MateriaDocente = { nrc: string; codigo: string; nombre: string; pao: number; area: string | null; area_nombre: string | null };
+export type MateriaDocente = { nrc: string; codigo: string; nombre: string; pao: number; horas: number | null; area: string | null; area_nombre: string | null };
 
 export type CargaDocente = MateriaDocente & { docente: string; correo: string };
 
@@ -126,6 +126,7 @@ export type PerfilDocente = {
   titulos: { titulo: string; nivel: string; campo: string | null }[];
   areas: AreaDocente[];
   materias: MateriaDocente[];
+  horas_semanales: number;
   estudiantes_uic: number;
 };
 
@@ -144,3 +145,27 @@ export type Candidato = {
 };
 
 export type PropuestaRevisores = { area: string; requeridos: number; candidatos: Candidato[]; aviso: string | null };
+
+export type Componente = 'escrito' | 'oral';
+
+export type CriterioRubrica = { clave: string; nombre: string; maximo: number; peso?: number };
+
+export type Calificacion = {
+  componente: Componente;
+  docente_id: number;
+  docente_nombre: string;
+  puntajes: Record<string, number>;
+  nota: number;
+  observacion: string | null;
+  actualizado_en: string;
+};
+
+export type VistaCalificacion = {
+  rubrica: Record<Componente, { nombre: string; rol: string; ponderacion: number; criterios: CriterioRubrica[] }>;
+  cerrada: boolean;
+  componente_propio: Componente | null;
+  puede_calificar: boolean;
+  calificaciones: Calificacion[];
+  resumen: { escrito: number | null; oral: number | null; revisores_calificados: number; completa: boolean; final: number | null; aprobado: boolean | null };
+  pendientes: { escrito: boolean; revisores: number };
+};

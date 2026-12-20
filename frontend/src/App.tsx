@@ -9,6 +9,8 @@ import { Notificaciones } from './componentes/Notificaciones';
 import { ActivarSegundoFactor } from './paginas/ActivarSegundoFactor';
 import { Auditoria } from './paginas/Auditoria';
 import { ElegirContexto } from './paginas/ElegirContexto';
+import { CargaDocente } from './paginas/CargaDocente';
+import { Docentes } from './paginas/Docentes';
 import { Estructura } from './paginas/Estructura';
 import { Login } from './paginas/Login';
 import { Perfil } from './paginas/Perfil';
@@ -21,7 +23,7 @@ const ANCHO_MENU_FLOTANTE = 1025;
 // Pasos entre la contraseña y el panel: activar la verificación (si el rol la exige) y elegir carrera
 type Ingreso = { contextos: Contexto[]; activarSegundoFactor: boolean };
 
-const TITULOS: Record<string, string> = { trabajos: 'Trabajos', auditoria: 'Auditoría', estructura: 'Estructura académica', perfil: 'Mi perfil' };
+const TITULOS: Record<string, string> = { trabajos: 'Trabajos', auditoria: 'Auditoría', estructura: 'Estructura académica', docentes: 'Docentes', carga: 'Carga docente', perfil: 'Mi perfil' };
 
 const inicialesDe = (nombre: string) => nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 
@@ -104,15 +106,21 @@ export function App() {
   }
 
   const roles = usuario.roles;
+  // Quien organiza la carrera ve docentes y carga; los demás solo lo que usan a diario
+  const gestiona = roles.some((r) => ['director_carrera', 'director_departamento', 'administrador'].includes(r));
   const secciones = [
     { clave: 'trabajos', titulo: 'Trabajos', icono: 'ph-books', visible: true },
     { clave: 'auditoria', titulo: 'Auditoría', icono: 'ph-list-magnifying-glass', visible: roles.includes('director_carrera') || roles.includes('administrador') },
+  ].filter((s) => s.visible);
+  const academico = [
+    { clave: 'docentes', titulo: 'Docentes', icono: 'ph-chalkboard-teacher', visible: gestiona },
+    { clave: 'carga', titulo: 'Carga docente', icono: 'ph-calendar-check', visible: gestiona },
     { clave: 'estructura', titulo: 'Estructura académica', icono: 'ph-buildings', visible: true },
   ].filter((s) => s.visible);
   const cuenta = { clave: 'perfil', titulo: 'Mi perfil', icono: 'ph-user-circle' };
 
   const idTrabajo = ruta.startsWith('trabajos/') ? Number(ruta.split('/')[1]) : null;
-  const actual = [...secciones, cuenta].find((s) => ruta.startsWith(s.clave)) ?? secciones[0]!;
+  const actual = [...secciones, ...academico, cuenta].find((s) => ruta.startsWith(s.clave)) ?? secciones[0]!;
   const titulo = idTrabajo ? 'Detalle del trabajo' : actual.titulo;
   const carreraActual = usuario.carrera_id === null ? 'Todas las carreras' : carreras.find((c) => c.id === usuario.carrera_id)?.nombre;
 
@@ -141,6 +149,8 @@ export function App() {
             <ul className="pc-navbar">
               <li className="pc-item pc-caption"><label>Navegación</label></li>
               {secciones.map(enlace)}
+              <li className="pc-item pc-caption"><label>Académico</label></li>
+              {academico.map(enlace)}
               <li className="pc-item pc-caption"><label>Cuenta</label></li>
               {enlace(cuenta)}
             </ul>
@@ -201,6 +211,8 @@ export function App() {
           {idTrabajo ? <TrabajoDetalle id={idTrabajo} usuario={usuario} />
             : ruta === 'auditoria' ? <Auditoria />
             : ruta === 'estructura' ? <Estructura usuario={usuario} />
+            : ruta === 'docentes' && gestiona ? <Docentes usuario={usuario} />
+            : ruta === 'carga' && gestiona ? <CargaDocente usuario={usuario} />
             : ruta === 'perfil' ? <Perfil usuario={usuario} alRenovarToken={renovarToken} />
             : <Trabajos usuario={usuario} />}
         </div>

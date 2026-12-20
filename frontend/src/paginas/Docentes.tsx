@@ -1,47 +1,91 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAreas } from '../api/areas';
-import { http, textoDeError } from '../api/http';
+import { http, textoDeError, type Usuario } from '../api/http';
 import type { PerfilDocente } from '../api/tipos';
-import { useAvisos } from './Avisos';
-import { Modal } from './Modal';
-import { Paginacion, usePaginacion } from './Paginacion';
+import { useAvisos } from '../componentes/Avisos';
+import { Modal } from '../componentes/Modal';
+import { Paginacion, usePaginacion } from '../componentes/Paginacion';
+
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const NIVELES: Record<string, string> = { grado: 'Grado', diplomado: 'Diplomado', especializacion: 'Especialización', maestria: 'Maestría', doctorado: 'Doctorado' };
 
-// Docentes clasificados por sus títulos; de aquí salen los candidatos a revisor
-export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
+// Docentes clasificados por lo que dictan y por sus títulos; de aquí salen los candidatos a revisor
+export function Docentes({ usuario }: { usuario: Usuario }) {
+  const esAdmin = usuario.roles.includes('administrador');
   const areas = useAreas();
   const [perfiles, setPerfiles] = useState<PerfilDocente[]>([]);
   const [area, setArea] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [orden, setOrden] = useState<'nombre' | 'carga'>('nombre');
   const [editando, setEditando] = useState<PerfilDocente | null>(null);
   const [error, setError] = useState('');
 
   const cargar = () => http.get<PerfilDocente[]>('/docentes/perfiles').then(setPerfiles).catch((e) => setError(textoDeError(e)));
   useEffect(() => { cargar(); }, []);
 
-  const filtrados = useMemo(() => perfiles.filter((p) => !area || p.areas.some((a) => a.area === area) || p.materias.some((m) => m.area === area)), [perfiles, area]);
+  const enArea = (p: PerfilDocente, codigo: string) => p.areas.some((a) => a.area === codigo) || p.materias.some((m) => m.area === codigo);
+  const filtrados = useMemo(() => {
+    const texto = sinTildes(busqueda.trim());
+    return perfiles
+      .filter((p) => !area || enArea(p, area))
+      .filter((p) => !texto || sinTildes(`${p.nombre} ${p.correo} ${p.materias.map((m) => m.nombre).join(' ')}`).includes(texto))
+      // Por carga: más horas de clase primero y, a igual horas, más estudiantes de titulación
+      .sort((a, b) => (orden === 'carga' ? b.horas_semanales - a.horas_semanales || b.estudiantes_uic - a.estudiantes_uic : 0)
+        || a.nombre.localeCompare(b.nombre, 'es'));
+  }, [perfiles, area, busqueda, orden]);
+  const maxHoras = Math.max(20, ...perfiles.map((p) => p.horas_semanales));
   const pagina = usePaginacion(filtrados);
 
   return (
+    <>
+      {/* Una tarjeta por área: muestra cuántos docentes hay y filtra con un clic */}
+      <div className="row g-3 mb-3">
+        <div className="col-6 col-md-4 col-xl-3">
+          <button className={`card mb-0 w-100 text-start tarjeta-filtro ${area === '' ? 'activa' : ''}`} onClick={() => setArea('')} aria-pressed={area === ''}>
+            <span className="card-body py-3 d-block">
+              <span className="d-block text-muted small">Todas las áreas</span>
+              <span className="h4 mb-0">{perfiles.length}</span> <span className="text-muted small">docentes</span>
+            </span>
+          </button>
+        </div>
+        {areas.map((a) => {
+          const cuantos = perfiles.filter((p) => enArea(p, a.codigo)).length;
+          return (
+            <div key={a.codigo} className="col-6 col-md-4 col-xl-3">
+              <button className={`card mb-0 w-100 text-start tarjeta-filtro ${area === a.codigo ? 'activa' : ''}`} onClick={() => setArea(area === a.codigo ? '' : a.codigo)} aria-pressed={area === a.codigo}>
+                <span className="card-body py-3 d-block">
+                  <span className="d-block text-muted small text-truncate" title={a.nombre}>{a.nombre}</span>
+                  <span className="h4 mb-0">{cuantos}</span> <span className="text-muted small">docentes</span>
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     <div className="card">
       <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div className="d-flex align-items-center gap-2">
-          <span className="avtar avtar-s bg-light-primary"><i className="ph ph-chalkboard-teacher" /></span>
-          <div>
-            <h5>Docentes por área de conocimiento</h5>
-            <small className="text-muted">Según las materias que dictan este periodo y sus títulos registrados en la SENESCYT. Con esto el sistema propone a los revisores.</small>
+        <div>
+          <h5 className="mb-1">{area ? areas.find((a) => a.codigo === area)?.nombre : 'Todos los docentes'}</h5>
+          <small className="text-muted">Lo que dictan este periodo pesa más que sus títulos al proponer revisores.</small>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <select className="form-select form-select-sm w-auto" aria-label="Ordenar docentes" value={orden} onChange={(e) => setOrden(e.target.value as 'nombre' | 'carga')}>
+            <option value="nombre">Ordenar por nombre</option>
+            <option value="carga">Mayor carga primero</option>
+          </select>
+          <div className="buscador">
+            <i className="ph ph-magnifying-glass" />
+            <input className="form-control form-control-sm" type="search" placeholder="Buscar docente o materia" aria-label="Buscar docente o materia"
+              value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
           </div>
         </div>
-        <select className="form-select form-select-sm w-auto" aria-label="Filtrar por área" value={area} onChange={(e) => setArea(e.target.value)}>
-          <option value="">Todas las áreas</option>
-          {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
-        </select>
       </div>
       <div className="card-body">
         {error && <div className="alert alert-danger">{error}</div>}
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead><tr><th>Docente</th><th>Dicta este periodo</th><th>Títulos</th><th>Áreas por título</th>{esAdmin && <th />}</tr></thead>
+            <thead><tr><th>Docente</th><th>Dicta este periodo</th><th style={{ minWidth: 150 }}>Carga laboral</th><th>Títulos</th><th>Áreas por título</th>{esAdmin && <th />}</tr></thead>
             <tbody>
               {pagina.visibles.map((p) => (
                 <tr key={p.correo}>
@@ -50,7 +94,18 @@ export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
                     {p.materias.length === 0 ? <span className="text-muted small">Sin materias técnicas</span> : p.materias.map((m) => (
                       <span key={m.nrc} className="d-block small">{m.nombre} <span className="badge bg-light-success">{m.area_nombre ?? 'Sin área'}</span></span>
                     ))}
-                    {p.estudiantes_uic > 0 && <span className="d-block small text-muted mt-1">Tutor UIC de {p.estudiantes_uic}</span>}
+                  </td>
+                  <td className="carga-docente">
+                    <div className="d-flex align-items-baseline gap-1">
+                      <span className="carga-horas">{p.horas_semanales}</span><span className="text-muted">h/sem.</span>
+                    </div>
+                    <div className="progress my-1" style={{ height: 6 }} role="progressbar" aria-label={`Horas de clase de ${p.nombre}`}
+                      aria-valuenow={p.horas_semanales} aria-valuemin={0} aria-valuemax={maxHoras}>
+                      <div className={`progress-bar ${p.horas_semanales >= 16 ? 'bg-warning' : ''}`} style={{ width: `${(p.horas_semanales / maxHoras) * 100}%` }} />
+                    </div>
+                    <span className={`badge ${p.estudiantes_uic > 0 ? 'bg-light-primary' : 'bg-light-secondary'}`}>
+                      {p.estudiantes_uic > 0 ? `Tutor UIC de ${p.estudiantes_uic}` : 'Sin tutorías UIC'}
+                    </span>
                   </td>
                   <td>
                     {p.titulos.map((t) => (
@@ -71,11 +126,13 @@ export function DocentesPorArea({ esAdmin }: { esAdmin: boolean }) {
               ))}
             </tbody>
           </table>
+          {filtrados.length === 0 && <p className="text-muted text-center py-4 mb-0">Ningún docente coincide con la búsqueda.</p>}
           <Paginacion {...pagina} nombre="docentes" />
         </div>
       </div>
       {editando && <EditarAreas perfil={editando} alCerrar={() => setEditando(null)} alGuardar={() => { setEditando(null); cargar(); }} />}
     </div>
+    </>
   );
 }
 

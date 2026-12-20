@@ -1,5 +1,5 @@
 # Datos de demostracion que en produccion llegarian del sistema academico institucional
-from models.usuario import AsignacionRol, Usuario
+from models.usuario import AsignacionRol, Perfil, SegundoFactor, Usuario
 
 PERIODO = "2026 II"
 
@@ -27,9 +27,26 @@ USUARIOS = [
 ]
 
 
+# Cuentas de prueba con correos inventados que se usaron antes de tener los correos reales; se borran al arrancar
+RETIRADOS = ["dbenavides.demo@espe.edu.ec", "ppuente.demo@espe.edu.ec", "gbrito.demo@espe.edu.ec", "lortiz.demo@espe.edu.ec",
+             "vmartinez.demo@espe.edu.ec", "kchuquitarco.demo@espe.edu.ec", "gnarvaez.demo@espe.edu.ec"]
+
+
+def retirar_cuentas_de_prueba(db):
+    ids = [i for (i,) in db.query(Usuario.id).filter(Usuario.correo.in_(RETIRADOS))]
+    if not ids:
+        return
+    for modelo in (AsignacionRol, Perfil, SegundoFactor):
+        db.query(modelo).filter(modelo.usuario_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Usuario).filter(Usuario.id.in_(ids)).delete(synchronize_session=False)
+    db.commit()
+    print(f"{len(ids)} cuentas de prueba retiradas")
+
+
 # Crea las cuentas que faltan y deja los roles de las cuentas de demostración como dice esta lista,
 # así un cambio de cargo llega a una base ya creada sin borrarla. No toca otras cuentas
 def cargar_semilla(db):
+    retirar_cuentas_de_prueba(db)
     existentes = {u.correo: u for u in db.query(Usuario)}
     nuevos = [u for u in USUARIOS if u[0] not in existentes]
     for correo, nombre, tipo, roles in USUARIOS:

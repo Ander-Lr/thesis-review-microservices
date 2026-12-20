@@ -43,6 +43,19 @@ export async function crearTablas() {
             motivo TEXT,
             fecha TIMESTAMPTZ NOT NULL DEFAULT now()
         );
+        -- Una calificación por docente y componente de la rúbrica; se corrige hasta que el trabajo queda calificado
+        CREATE TABLE IF NOT EXISTS calificaciones (
+            id SERIAL PRIMARY KEY,
+            trabajo_id INT NOT NULL REFERENCES trabajos(id),
+            componente VARCHAR(10) NOT NULL CHECK (componente IN ('escrito', 'oral')),
+            docente_id INT NOT NULL,
+            docente_nombre VARCHAR(120) NOT NULL,
+            puntajes JSONB NOT NULL,
+            nota NUMERIC(5,2) NOT NULL,
+            observacion TEXT,
+            actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE (trabajo_id, componente, docente_id)
+        );
         CREATE TABLE IF NOT EXISTS outbox (
             id UUID PRIMARY KEY,
             tipo VARCHAR(60) NOT NULL,

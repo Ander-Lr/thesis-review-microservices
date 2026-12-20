@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { http, textoDeError, type Usuario } from '../api/http';
 import type { Carrera } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
-import { CargaDocente } from '../componentes/CargaDocente';
-import { DocentesPorArea } from '../componentes/DocentesPorArea';
 
 type Sede = { id: number; nombre: string };
 type Departamento = { id: number; nombre: string; sede_id: number };
@@ -14,6 +12,7 @@ export function Estructura({ usuario }: { usuario: Usuario }) {
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
   const [carreras, setCarreras] = useState<Carrera[]>([]);
+  const [sedeId, setSedeId] = useState<number | null>(null);
   const esAdmin = usuario.roles.includes('administrador');
 
   const cargar = () => {
@@ -35,9 +34,22 @@ export function Estructura({ usuario }: { usuario: Usuario }) {
 
   const editar = (id: number, cambio: Partial<Carrera>) => setCarreras((lista) => lista.map((c) => (c.id === id ? { ...c, ...cambio } : c)));
 
+  // Empieza en la sede de la carrera con la que se ingresó, para no tener que bajar a buscarla
+  const sedeDeUsuario = departamentos.find((d) => d.id === carreras.find((c) => c.id === usuario.carrera_id)?.departamento_id)?.sede_id;
+  const sedeElegida = sedeId ?? sedeDeUsuario ?? sedes[0]?.id;
+
   return (
     <>
-      {sedes.map((s) => (
+      <ul className="nav nav-pills gap-2 mb-3" role="tablist" aria-label="Sedes">
+        {sedes.map((s) => (
+          <li key={s.id} className="nav-item" role="presentation">
+            <button role="tab" aria-selected={s.id === sedeElegida} className={`nav-link ${s.id === sedeElegida ? 'active' : 'bg-white'}`} onClick={() => setSedeId(s.id)}>
+              <i className="ph ph-map-pin me-1" />{s.nombre}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {sedes.filter((s) => s.id === sedeElegida).map((s) => (
         <div key={s.id} className="card">
           <div className="card-header d-flex align-items-center gap-2">
             <span className="avtar avtar-s bg-light-primary"><i className="ph ph-map-pin" /></span>
@@ -83,8 +95,6 @@ export function Estructura({ usuario }: { usuario: Usuario }) {
           </div>
         </div>
       ))}
-      <DocentesPorArea esAdmin={esAdmin} />
-      <CargaDocente esAdmin={esAdmin} />
     </>
   );
 }

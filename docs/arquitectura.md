@@ -167,7 +167,16 @@ La prueba de punta a punta comprueba ambos caminos: con 15 % de similitud se eje
 
 * Los revisores se asignan desde la versión final.
 * El trabajo no puede pasar a sustentación programada sin los dos revisores.
-* La calificación con rúbrica (escrito 60 % del tutor, exposición oral 40 % de los revisores) queda para una siguiente entrega.
+
+### Calificación con la rúbrica UIC
+
+`servicio-trabajos/src/dominio/calificacion.ts` define la rúbrica y el cálculo como funciones puras y probadas:
+
+* **Trabajo escrito (60 %).** Lo califica el tutor, con cuatro criterios sobre 20 que pesan 25 % cada uno. Puede hacerlo desde que aprueba la versión final.
+* **Exposición oral (40 %).** La califica cada revisor el día de la sustentación, con cinco aspectos sobre 4 cuya suma da la nota sobre 20. La nota oral es el promedio de los dos revisores vigentes; si se reemplaza a un revisor, su nota deja de contar.
+* **Nota final** = escrito × 0,6 + oral × 0,4, sobre 20 y con dos decimales.
+
+Mientras el acta está abierta, cada docente puede corregir su nota. Para que los revisores califiquen sin influirse, cada uno ve solo la suya y el director ve todas. El director cierra el acta pasando el trabajo a *Calificado*, y no puede hacerlo si falta alguna nota. Desde ese momento las notas ya no cambian, el estudiante ve su nota con el detalle por criterio, y la notificación del cambio de estado lleva la nota final.
 
 ## 8. Seguridad
 

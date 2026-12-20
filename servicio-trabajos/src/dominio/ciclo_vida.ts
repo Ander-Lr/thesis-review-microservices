@@ -54,10 +54,13 @@ export function validarTransicion(desde: string, hacia: string, roles: string[])
     return null;
 }
 
-// Requisitos de datos ademas del rol: la sustentacion necesita a sus revisores
-export function requisitoPendiente(hacia: string, contexto: { revisores: number }): string | null {
+// Requisitos de datos ademas del rol: la sustentacion necesita a sus revisores y el acta, todas las notas
+export function requisitoPendiente(hacia: string, contexto: { revisores: number; calificacionCompleta?: boolean }): string | null {
     if (hacia === "sustentacion_programada" && contexto.revisores < REVISORES_POR_TRABAJO) {
         return `Asigne los ${REVISORES_POR_TRABAJO} revisores antes de programar la sustentación`;
+    }
+    if (hacia === "calificado" && !contexto.calificacionCompleta) {
+        return "Faltan calificaciones: el tutor califica el trabajo escrito y cada revisor la exposición oral";
     }
     return null;
 }

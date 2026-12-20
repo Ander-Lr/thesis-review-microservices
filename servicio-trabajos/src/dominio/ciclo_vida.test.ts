@@ -29,6 +29,11 @@ describe("ciclo de vida del trabajo", () => {
         expect(requisitoPendiente("revision_oponente", { revisores: 0 })).toBeNull();
     });
 
+    test("solo se cierra la calificación con todas las notas", () => {
+        expect(requisitoPendiente("calificado", { revisores: 2, calificacionCompleta: false })).not.toBeNull();
+        expect(requisitoPendiente("calificado", { revisores: 2, calificacionCompleta: true })).toBeNull();
+    });
+
     test("siguientes estados del director en version final", () => {
         expect(siguientesEstados("version_final", ["director_carrera"]).sort()).toEqual(["revision_oponente", "sustentacion_programada"]);
     });

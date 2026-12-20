@@ -2,6 +2,7 @@ import { db } from "../config/database";
 import { ErrorNegocio } from "../config/circuito";
 import { crearEvento, type Actor } from "../config/eventos";
 import type { Usuario } from "../config/seguridad";
+import { ESTADOS_PARA_CALIFICAR, notaDe, RUBRICA, resumir, type Componente, type Registro } from "../dominio/calificacion";
 import { requisitoPendiente, validarTransicion } from "../dominio/ciclo_vida";
 import { ESTADOS_CON_REVISORES, REVISORES_POR_TRABAJO } from "../dominio/revisores";
 import type { Persona } from "./identidad.client";
@@ -141,8 +142,10 @@ export async function cambiarEstado(trabajoId: number, hacia: string, roles: str
         const error = validarTransicion(fila.estado, hacia, roles);
         if (error) throw new ErrorNegocio(409, error);
         const [{ total }] = await tx`SELECT count(*)::int AS total FROM asignaciones WHERE trabajo_id = ${trabajoId} AND rol = 'revisor' AND vigente = true`;
-        const pendiente = requisitoPendiente(hacia, { revisores: total });
+        const resumen = hacia === "calificado" ? await resumenDe(tx, trabajoId) : null;
+        const pendiente = requisitoPendiente(hacia, { revisores: total, calificacionCompleta: resumen?.completa });
         if (pendiente) throw new ErrorNegocio(409, pendiente);
+        if (resumen) extra = { ...extra, nota_final: resumen.final };
         await tx`UPDATE trabajos SET estado = ${hacia} WHERE id = ${trabajoId}`;
         await tx`INSERT INTO transiciones (trabajo_id, desde, hacia, usuario_id, usuario_nombre, motivo)
                  VALUES (${trabajoId}, ${fila.estado}, ${hacia}, ${actor.id}, ${actor.nombre}, ${motivo})`;
@@ -204,4 +207,75 @@ export async function asignarRevisores(trabajo: Trabajo, revisores: Persona[], s
         }, correlacion);
     });
     return obtener(trabajo.id);
+}
+
+// Estados en que el acta de calificación ya está cerrada
+const ESTADOS_CON_ACTA = ["calificado", "expediente_enviado", "publicado"];
+
+type Calificacion = Registro & { docente_nombre: string; puntajes: Record<string, number>; observacion: string | null; actualizado_en: string };
+
+async function calificacionesDe(tx: any, trabajoId: number): Promise<Calificacion[]> {
+    const filas = await tx`SELECT componente, docente_id, docente_nombre, puntajes, nota, observacion, actualizado_en
+                           FROM calificaciones WHERE trabajo_id = ${trabajoId} ORDER BY componente, docente_nombre`;
+    return filas.map((f: any) => ({ ...f, nota: Number(f.nota) }));
+}
+
+async function vigentes(tx: any, trabajoId: number): Promise<{ tutor: number | null; revisores: number[] }> {
+    const filas = await tx`SELECT rol, docente_id FROM asignaciones WHERE trabajo_id = ${trabajoId} AND vigente = true AND rol IN ('tutor', 'revisor')`;
+    return {
+        tutor: filas.find((f: any) => f.rol === "tutor")?.docente_id ?? null,
+        revisores: filas.filter((f: any) => f.rol === "revisor").map((f: any) => f.docente_id),
+    };
+}
+
+async function resumenDe(tx: any, trabajoId: number) {
+    const { tutor, revisores } = await vigentes(tx, trabajoId);
+    return resumir(await calificacionesDe(tx, trabajoId), tutor, revisores);
+}
+
+// Lo que cada quien ve de la calificación según su rol en el trabajo
+// Antes del acta: el director todo, el tutor su escrito y cada revisor solo su propia nota oral, para que califiquen sin influirse
+// El estudiante ve todo cuando el trabajo queda calificado
+export async function vistaCalificacion(trabajo: Trabajo, roles: string[], usuario: Usuario) {
+    const cerrada = ESTADOS_CON_ACTA.includes(trabajo.estado);
+    const { tutor, revisores } = await vigentes(db, trabajo.id);
+    const todas = (await calificacionesDe(db, trabajo.id))
+        .filter((c) => (c.componente === "escrito" ? c.docente_id === tutor : revisores.includes(c.docente_id)));
+    const resumen = resumir(todas, tutor, revisores);
+    const veTodo = cerrada || roles.includes("director_carrera");
+    const visibles = veTodo ? todas : todas.filter((c) => c.docente_id === usuario.id);
+    const puedeVer = veTodo || roles.some((r) => r === "tutor" || r === "revisor");
+    const califica = (["escrito", "oral"] as Componente[]).find((c) => roles.includes(RUBRICA[c].rol)) ?? null;
+    return {
+        rubrica: RUBRICA,
+        cerrada,
+        componente_propio: califica,
+        puede_calificar: califica !== null && ESTADOS_PARA_CALIFICAR[califica].includes(trabajo.estado),
+        calificaciones: puedeVer ? visibles : [],
+        resumen: veTodo ? resumen : { escrito: null, oral: null, revisores_calificados: resumen.revisores_calificados, completa: resumen.completa, final: null, aprobado: null },
+        pendientes: {
+            escrito: resumen.escrito === null,
+            revisores: revisores.filter((id) => !todas.some((c) => c.componente === "oral" && c.docente_id === id)).length,
+        },
+    };
+}
+
+export async function registrarCalificacion(trabajo: Trabajo, componente: Componente, puntajes: Record<string, unknown>,
+                                            observacion: string | null, usuario: Usuario, correlacion?: string) {
+    const resultado = notaDe(componente, puntajes);
+    if ("error" in resultado) throw new ErrorNegocio(400, resultado.error);
+    await db.begin(async (tx) => {
+        // Bloquea el trabajo para que no se cierre el acta mientras se guarda una nota
+        const [fila] = await tx`SELECT estado FROM trabajos WHERE id = ${trabajo.id} FOR UPDATE`;
+        if (!ESTADOS_PARA_CALIFICAR[componente].includes(fila.estado)) {
+            throw new ErrorNegocio(409, componente === "escrito"
+                ? "El trabajo escrito se califica desde que el tutor aprueba la versión final y hasta cerrar el acta"
+                : "La exposición oral se califica con la sustentación programada");
+        }
+        await tx`INSERT INTO calificaciones (trabajo_id, componente, docente_id, docente_nombre, puntajes, nota, observacion)
+                 VALUES (${trabajo.id}, ${componente}, ${usuario.id}, ${usuario.nombre}, ${JSON.stringify(puntajes)}::jsonb, ${resultado.nota}, ${observacion})
+                 ON CONFLICT (trabajo_id, componente, docente_id) DO UPDATE
+                 SET puntajes = EXCLUDED.puntajes, nota = EXCLUDED.nota, observacion = EXCLUDED.observacion, actualizado_en = now()`;
+        await guardarEvento(tx, "trabajo.calificacion_registrada", trabajo.id, usuario, { componente, nota: resultado.nota }, correlacion);
+    });
 }
