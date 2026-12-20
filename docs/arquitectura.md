@@ -244,7 +244,7 @@ Con reservas de capacidad a un año para el cómputo y la base de datos, que tie
 ## 12. Decisiones y simplificaciones de la demostración
 
 * El **proveedor de identidad** es simulado: una clave y un código de segundo factor comunes. El adaptador se reemplaza por OpenID Connect sin cambiar el resto.
-* La **conversión a PDF** extrae el texto y lo maqueta con ReportLab. En producción se usaría LibreOffice y una compilación LaTeX real, dentro del mismo aislamiento.
+* La **conversión a PDF** de Word la hace LibreOffice sin interfaz, dentro del mismo proceso aislado y con un perfil temporal por documento, así el PDF se ve igual que en Word: tablas, cuadros de texto, numeración y estilos. Luego se sella cada página con la versión, la huella y el número de página. Si LibreOffice no está disponible, se usa la maqueta propia con ReportLab. LaTeX todavía usa esa maqueta; en producción se compilaría con una distribución TeX real.
 * La **similitud** la registra el tutor a mano, según la pregunta abierta de los requerimientos sobre la integración con la herramienta institucional.
 * El **traslado de observaciones** (RF‑29) las mueve a la nueva versión y las marca como ubicación por confirmar. Todavía no se busca el fragmento en el texto nuevo.
 * El **correo institucional** está simulado con Mailpit.

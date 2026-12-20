@@ -129,3 +129,59 @@ def test_comparar_detecta_cambio_de_imagen():
 
     cambios = ctrl.comparar(V(_word_con_figuras("steelblue")), V(_word_con_figuras("gold")))["cambios"]
     assert any(c["tipo"] != "igual" and "Figura 1" in (c.get("texto") or str(c.get("partes"))) for c in cambios)
+
+
+def _docx_con_cuadro_de_texto():
+    """Word como los que salen de convertir un PDF: una tabla dentro de un cuadro de texto, con su copia antigua"""
+    from docx import Document
+    from docx.oxml import parse_xml
+
+    documento = Document()
+    documento.add_paragraph("Texto antes de la tabla")
+    tabla = documento.add_table(rows=2, cols=2)
+    tabla.cell(0, 0).text, tabla.cell(0, 1).text = "Partición", "Flujos"
+    tabla.cell(1, 0).text, tabla.cell(1, 1).text = "Entrenamiento", "137 526"
+    xml_tabla = tabla._tbl.xml
+    tabla._tbl.getparent().remove(tabla._tbl)
+    cuadro = (
+        '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+        '<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><w:txbxContent>' + xml_tabla +
+        '</w:txbxContent></w:drawing></mc:Choice><mc:Fallback><w:pict><w:txbxContent>' + xml_tabla +
+        '</w:txbxContent></w:pict></mc:Fallback></mc:AlternateContent></w:r>')
+    documento.add_paragraph("Tabla 11. Partición")._p.append(parse_xml(cuadro))
+    salida = io.BytesIO()
+    documento.save(salida)
+    return salida.getvalue()
+
+
+def test_lee_una_sola_vez_las_tablas_de_los_cuadros_de_texto():
+    tablas = [b for b in conversion.parrafos_word(_docx_con_cuadro_de_texto()) if "tabla" in b]
+    assert len(tablas) == 1
+    assert tablas[0]["tabla"] == [["Partición", "Flujos"], ["Entrenamiento", "137 526"]]
+    assert tablas[0]["anchos"] and abs(sum(tablas[0]["anchos"]) - 1) < 0.01
+
+
+def test_sella_cada_pagina_con_version_huella_y_numero():
+    from pypdf import PdfReader
+
+    pdf, _ = conversion.generar_pdf([{"texto": "Hola", "titulo": False}], 1, "b" * 64)
+    sellado, paginas = conversion.sellar(pdf, 3, "c" * 64)
+    texto = PdfReader(io.BytesIO(sellado)).pages[0].extract_text()
+    assert paginas == 1 and "Versión 3" in texto and "Página 1 de 1" in texto
+
+
+@pytest.mark.skipif(conversion.SOFFICE is None, reason="LibreOffice no está instalado")
+def test_word_se_convierte_con_libreoffice_y_conserva_las_tablas():
+    from pypdf import PdfReader
+
+    from docx import Document
+
+    documento = Document()
+    tabla = documento.add_table(rows=2, cols=2)
+    tabla.cell(0, 0).text, tabla.cell(1, 1).text = "Partición", "137 526"
+    salida = io.BytesIO()
+    documento.save(salida)
+    resultado = conversion.procesar("word", salida.getvalue(), 1, "a" * 64, 1, 120)
+    texto = PdfReader(io.BytesIO(resultado["pdf"])).pages[0].extract_text()
+    assert "137 526" in texto and "Huella" in texto

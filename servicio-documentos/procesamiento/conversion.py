@@ -1,10 +1,13 @@
 # Convierte Word o LaTeX a una lista de bloques (párrafos, figuras y tablas) y genera el PDF
-# Es una conversion basica para la demostracion
-# En produccion se usaria LibreOffice y una compilacion LaTeX real dentro del mismo aislamiento
+# El PDF de Word lo genera LibreOffice, que respeta tablas, cuadros de texto, numeración y estilos;
+# si no está instalado se usa una maqueta propia con ReportLab. LaTeX todavía usa esa maqueta
 import hashlib
 import io
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unicodedata
 import zipfile
 from xml.sax.saxutils import escape
@@ -13,10 +16,12 @@ from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph as ParrafoWord
 from PIL import Image
+from pypdf import PdfReader, PdfWriter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
+from reportlab.pdfgen import canvas
 from reportlab.platypus import Image as ImagenPdf
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer
 from reportlab.platypus import Table as TablaPdf
@@ -38,6 +43,12 @@ EXTENSIONES_IMAGEN = (".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg")
 # Pie de figura o tabla: "Figura 1", "Fig. 2", "Tabla 3", "Ilustración 4", "Gráfico 5"
 PIE = re.compile(r"^\s*(figura|fig\.|ilustraci[oó]n|gr[aá]fico|tabla)\s*\d+", re.IGNORECASE)
 ESTILOS_PIE = ("caption", "descripción", "descripcion", "epígrafe", "epigrafe")
+
+
+SOFFICE = shutil.which("soffice") or shutil.which("libreoffice")
+LIMITE_LIBREOFFICE = 90
+# Partes de Word que se ignoran: la copia de compatibilidad de un dibujo repite lo mismo que su versión moderna
+FUERA_DE_COPIA = "[not(ancestor::*[local-name()='Fallback'])]"
 
 
 class ErrorCompilacion(Exception):
@@ -104,11 +115,25 @@ def _asignar_leyendas(bloques):
     return bloques
 
 
-def _bloque_tabla(filas):
+def _bloque_tabla(filas, anchos=None):
     filas = [f for f in filas if any(c.strip() for c in f)]
     if not filas:
         return None
-    return {"texto": " | ".join(" · ".join(c for c in f if c) for f in filas)[:2000], "titulo": False, "tabla": filas}
+    bloque = {"texto": " | ".join(" · ".join(c for c in f if c) for f in filas)[:2000], "titulo": False, "tabla": filas}
+    if anchos:
+        bloque["anchos"] = anchos
+    return bloque
+
+
+def _anchos(tabla: Table):
+    """Proporción de cada columna según la cuadrícula de Word, para no repartir el ancho por igual"""
+    try:
+        anchos = [int(c.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w") or 0)
+                  for c in tabla._tbl.tblGrid.iterchildren() if c.tag.endswith("}gridCol")]
+    except Exception:
+        return None
+    total = sum(anchos)
+    return [round(a / total, 4) for a in anchos] if total and all(anchos) else None
 
 
 def _celdas(tabla: Table):
@@ -133,7 +158,8 @@ def parrafos_word(contenido: bytes, figuras=None):
     for elemento in documento.element.body.iterchildren():
         etiqueta = elemento.tag.rsplit("}", 1)[-1]
         if etiqueta == "tbl":
-            bloque = _bloque_tabla(_celdas(Table(elemento, documento)))
+            tabla = Table(elemento, documento)
+            bloque = _bloque_tabla(_celdas(tabla), _anchos(tabla))
             if bloque:
                 bloques.append(bloque)
             continue
@@ -145,8 +171,15 @@ def parrafos_word(contenido: bytes, figuras=None):
         if texto:
             bloques.append({"texto": texto, "titulo": estilo.startswith(("heading", "título", "titulo")),
                             **({"pie": True} if estilo.startswith(ESTILOS_PIE) else {})})
+        # Tablas dentro de cuadros de texto, comunes en documentos convertidos desde PDF
+        for interna in elemento.xpath(f".//*[local-name()='txbxContent']{FUERA_DE_COPIA}//*[local-name()='tbl']"):
+            tabla = Table(interna, documento)
+            bloque = _bloque_tabla(_celdas(tabla), _anchos(tabla))
+            if bloque:
+                bloques.append(bloque)
         # Imágenes del párrafo: a:blip en dibujos modernos y v:imagedata en los antiguos
-        ids = elemento.xpath(".//a:blip/@r:embed | .//*[local-name()='imagedata']/@*[local-name()='id']")
+        ids = elemento.xpath(f".//*[local-name()='blip']{FUERA_DE_COPIA}/@*[local-name()='embed']"
+                             f" | .//*[local-name()='imagedata']{FUERA_DE_COPIA}/@*[local-name()='id']")
         for rid in ids:
             parte = partes.get(rid)
             if parte is not None and getattr(parte, "content_type", "").startswith("image/"):
@@ -290,7 +323,9 @@ def _flujo_figura(bloque, png, estilos):
 def _flujo_tabla(bloque, estilos):
     columnas = max(len(f) for f in bloque["tabla"])
     filas = [[Paragraph(escape(c), estilos["BodyText"]) for c in f + [""] * (columnas - len(f))] for f in bloque["tabla"]]
-    tabla = TablaPdf(filas, colWidths=[ANCHO_UTIL / columnas] * columnas, repeatRows=1)
+    anchos = bloque.get("anchos")
+    anchos = [ANCHO_UTIL * a for a in anchos] if anchos and len(anchos) == columnas else [ANCHO_UTIL / columnas] * columnas
+    tabla = TablaPdf(filas, colWidths=anchos, repeatRows=1)
     tabla.setStyle(TableStyle([
         ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef3fb")),
@@ -329,6 +364,49 @@ def generar_pdf(parrafos, numero_version, huella, figuras=()):
     return salida.getvalue(), paginas["total"]
 
 
+def pdf_libreoffice(contenido: bytes):
+    """Convierte el Word tal como se ve en Word; devuelve None si LibreOffice no está o no pudo convertirlo"""
+    if not SOFFICE:
+        return None
+    with tempfile.TemporaryDirectory() as carpeta:
+        entrada = os.path.join(carpeta, "documento.docx")
+        with open(entrada, "wb") as archivo:
+            archivo.write(contenido)
+        orden = [SOFFICE, "--headless", "--norestore", "--nolockcheck", "--nodefault",
+                 f"-env:UserInstallation=file://{carpeta}/perfil", "--convert-to", "pdf", "--outdir", carpeta, entrada]
+        try:
+            # Perfil propio en la carpeta temporal: no comparte configuración ni deja rastros entre documentos
+            subprocess.run(orden, timeout=LIMITE_LIBREOFFICE, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env={"PATH": os.environ.get("PATH", ""), "HOME": carpeta, "LANG": "es_EC.UTF-8"})
+        except (subprocess.SubprocessError, OSError):
+            return None
+        salida = os.path.join(carpeta, "documento.pdf")
+        if not os.path.exists(salida):
+            return None
+        with open(salida, "rb") as archivo:
+            return archivo.read()
+
+
+def sellar(pdf: bytes, numero_version, huella):
+    """Agrega al pie de cada página la versión, la huella y el número de página; devuelve el PDF y sus páginas"""
+    lector = PdfReader(io.BytesIO(pdf))
+    escritor = PdfWriter()
+    for numero, pagina in enumerate(lector.pages, start=1):
+        ancho, alto = float(pagina.mediabox.width), float(pagina.mediabox.height)
+        capa = io.BytesIO()
+        lienzo = canvas.Canvas(capa, pagesize=(ancho, alto))
+        lienzo.setFont("Helvetica", 7)
+        lienzo.setFillColor(colors.grey)
+        lienzo.drawString(1.5 * cm, 0.6 * cm, f"Versión {numero_version}   Huella {huella[:16]}")
+        lienzo.drawRightString(ancho - 1.5 * cm, 0.6 * cm, f"Página {numero} de {len(lector.pages)}")
+        lienzo.save()
+        pagina.merge_page(PdfReader(capa).pages[0])
+        escritor.add_page(pagina)
+    salida = io.BytesIO()
+    escritor.write(salida)
+    return salida.getvalue(), len(lector.pages)
+
+
 def prerevision(parrafos, paginas, minimo, maximo):
     """Revisa la extension y las secciones obligatorias de la Guia metodologica"""
     titulos = " | ".join(normalizar(p["texto"]) for p in parrafos if p["titulo"])
@@ -354,6 +432,10 @@ def prerevision(parrafos, paginas, minimo, maximo):
 def procesar(formato, contenido, numero_version, huella, minimo, maximo):
     figuras = []
     parrafos = parrafos_word(contenido, figuras) if formato == "word" else parrafos_latex(contenido, figuras)
-    pdf, paginas = generar_pdf(parrafos, numero_version, huella, figuras)
+    original = pdf_libreoffice(contenido) if formato == "word" else None
+    if original is not None:
+        pdf, paginas = sellar(original, numero_version, huella)
+    else:
+        pdf, paginas = generar_pdf(parrafos, numero_version, huella, figuras)
     return {"parrafos": parrafos, "pdf": pdf, "paginas": paginas, "figuras": figuras,
             "prerevision": prerevision(parrafos, paginas, minimo, maximo)}
