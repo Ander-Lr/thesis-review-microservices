@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ErrorNegocio } from "../config/circuito";
 import { autenticar } from "../config/seguridad";
+import { esComponente, RUBRICA } from "../dominio/calificacion";
 import { siguientesEstados } from "../dominio/ciclo_vida";
 import { mismaSeleccion, proponerRevisores, REVISORES_POR_TRABAJO } from "../dominio/revisores";
 import * as ctrl from "../controllers/trabajo.controller";
@@ -190,6 +191,37 @@ export async function trabajoRouter(app: FastifyInstance) {
         const revisores = elegidos.map((c) => ({ id: c!.docente_id, nombre: c!.nombre, correo: c!.correo, tipo: "docente" }));
         return reply.code(201).send(await ctrl.asignarRevisores(trabajo, revisores, segunPropuesta, motivo, request.usuario, correlacion(request)));
     });
+
+    // Rúbrica UIC: el tutor califica el escrito y cada revisor la exposición oral
+    app.get<ConId>("/trabajos/:id/calificacion", async (request) => {
+        const { trabajo, roles } = await cargarTrabajo(request);
+        return ctrl.vistaCalificacion(trabajo, roles, request.usuario);
+    });
+
+    app.put<ConId & { Params: { componente: string }; Body: { puntajes: Record<string, number>; observacion?: string } }>(
+        "/trabajos/:id/calificacion/:componente", {
+            schema: {
+                body: {
+                    type: "object",
+                    required: ["puntajes"],
+                    additionalProperties: false,
+                    properties: {
+                        puntajes: { type: "object", maxProperties: 10, additionalProperties: { type: "number" } },
+                        observacion: { type: "string", maxLength: 1000 },
+                    },
+                },
+            },
+        }, async (request) => {
+            const { componente } = request.params;
+            if (!esComponente(componente)) throw new ErrorNegocio(404, "Componente de la rúbrica desconocido");
+            const { trabajo, roles } = await cargarTrabajo(request);
+            if (!roles.includes(RUBRICA[componente].rol)) {
+                throw new ErrorNegocio(403, componente === "escrito" ? "Solo el tutor califica el trabajo escrito" : "Solo los revisores califican la exposición oral");
+            }
+            await ctrl.registrarCalificacion(trabajo, componente, request.body.puntajes, request.body.observacion?.trim() || null,
+                request.usuario, correlacion(request));
+            return ctrl.vistaCalificacion(trabajo, roles, request.usuario);
+        });
 
     app.get<ConId>("/trabajos/:id/transiciones", async (request) => {
         const { trabajo } = await cargarTrabajo(request);

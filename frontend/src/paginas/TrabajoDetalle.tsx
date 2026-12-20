@@ -7,15 +7,17 @@ import { useAvisos } from '../componentes/Avisos';
 import { Estado } from '../componentes/Estado';
 import { Modal } from '../componentes/Modal';
 import { PanelRevisores } from '../componentes/PanelRevisores';
+import { Calificacion } from './Calificacion';
 import { Historial } from './Historial';
 import { Revision } from './Revision';
 import { Versiones } from './Versiones';
 
-type Pestana = 'versiones' | 'revision' | 'historial';
+type Pestana = 'versiones' | 'revision' | 'calificacion' | 'historial';
 
 const PESTANAS: [Pestana, string, string][] = [
   ['versiones', 'Versiones', 'ph-files'],
   ['revision', 'Revisión y observaciones', 'ph-chat-centered-text'],
+  ['calificacion', 'Calificación', 'ph-exam'],
   ['historial', 'Historial', 'ph-clock-counter-clockwise'],
 ];
 
@@ -146,6 +148,7 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
       </ul>
       {pestana === 'versiones' && <Versiones trabajo={trabajo} alCambiar={cargar} />}
       {pestana === 'revision' && <Revision trabajo={trabajo} usuario={usuario} alCambiar={cargar} />}
+      {pestana === 'calificacion' && <Calificacion trabajo={trabajo} usuario={usuario} alCambiar={cargar} />}
       {pestana === 'historial' && <Historial trabajo={trabajo} />}
       {transicion && (
         <Modal titulo={`Pasar a ${ESTADOS[transicion]}`} alCerrar={() => setTransicion(null)}>

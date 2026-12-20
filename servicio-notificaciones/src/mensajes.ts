@@ -26,7 +26,11 @@ export function mensajeDe(evento: Evento): string | null {
         case "trabajo.asignacion_registrada": return `${d.docente?.nombre} fue asignado como ${d.rol}`;
         case "trabajo.revisores_asignados":
             return `Se asignaron como revisores a ${(d.revisores ?? []).map((r: { nombre: string }) => r.nombre).join(" y ")}`;
-        case "trabajo.estado_cambiado": return `El trabajo pasó a ${NOMBRES_ESTADO[d.hacia] ?? d.hacia}`;
+        case "trabajo.estado_cambiado":
+            if (d.hacia === "calificado" && typeof d.nota_final === "number") {
+                return `El trabajo fue calificado con ${d.nota_final.toFixed(2).replace(".", ",")} sobre 20`;
+            }
+            return `El trabajo pasó a ${NOMBRES_ESTADO[d.hacia] ?? d.hacia}`;
         case "version.cargada": return `Nueva versión ${d.numero} cargada por ${evento.actor.nombre}`;
         case "version.pdf_listo": return `El PDF de la versión ${d.numero} está listo para revisión`;
         case "version.pdf_error": return `La versión ${d.numero} tiene errores, revise el detalle en el sistema`;

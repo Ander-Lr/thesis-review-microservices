@@ -60,6 +60,8 @@ class CargaDocente(Base):
     periodo = Column(String(10), nullable=False)
     nrc = Column(String(10), nullable=False)
     pao = Column(Integer, nullable=False)
+    # Horas semanales de clase del NRC, como figuran en el horario
+    horas = Column(Integer, nullable=True)
     asignatura = Column(String(20), ForeignKey("asignaturas.codigo"), nullable=False)
     correo = Column(String(120), ForeignKey("perfiles_docentes.correo"), nullable=False)
 

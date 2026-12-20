@@ -36,6 +36,7 @@ class MateriaDocente(BaseModel):
     codigo: str
     nombre: str
     pao: int
+    horas: int | None
     area: str | None
     area_nombre: str | None
 
@@ -47,6 +48,7 @@ class PerfilSalida(BaseModel):
     areas: list[AreaDocente]
     # Materias que dicta en el periodo vigente y estudiantes de titulación que tutoriza
     materias: list[MateriaDocente]
+    horas_semanales: int
     estudiantes_uic: int
 
 

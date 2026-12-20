@@ -37,7 +37,7 @@ def carga(db: Session, periodo: str = PERIODO_VIGENTE):
              .filter(CargaDocente.periodo == periodo)
              .order_by(CargaDocente.pao, Asignatura.nombre).all())
     return [{
-        "nrc": c.nrc, "codigo": a.codigo, "nombre": a.nombre, "pao": c.pao,
+        "nrc": c.nrc, "codigo": a.codigo, "nombre": a.nombre, "pao": c.pao, "horas": c.horas,
         "area": a.area, "area_nombre": nombres.get(a.area) if a.area else None,
         "docente": p.nombre, "correo": p.correo,
     } for c, a, p in filas]
@@ -64,6 +64,7 @@ def perfiles(db: Session, area: str | None = None):
         "areas": [{"area": r.area, "nombre": nombres.get(r.area, r.area), "prioridad": r.prioridad}
                   for r in relaciones if r.correo == p.correo],
         "materias": [m for m in materias if m["correo"] == p.correo],
+        "horas_semanales": sum(m["horas"] or 0 for m in materias if m["correo"] == p.correo),
         "estudiantes_uic": tutorias.get(p.correo, 0),
     } for p in lista]
 
