@@ -15,4 +15,8 @@ describe("mensajes", () => {
     test("evento desconocido no genera aviso", () => {
         expect(mensajeDe(evento("otro.evento", {}))).toBeNull();
     });
+    test("avisa los dos revisores asignados", () => {
+        const revisores = [{ nombre: "Kevin Chuquitarco" }, { nombre: "Gabriel Narváez" }];
+        expect(mensajeDe(evento("trabajo.revisores_asignados", { revisores }))).toBe("Se asignaron como revisores a Kevin Chuquitarco y Gabriel Narváez");
+    });
 });

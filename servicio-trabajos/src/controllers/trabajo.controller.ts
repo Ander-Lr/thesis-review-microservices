@@ -2,7 +2,8 @@ import { db } from "../config/database";
 import { ErrorNegocio } from "../config/circuito";
 import { crearEvento, type Actor } from "../config/eventos";
 import type { Usuario } from "../config/seguridad";
-import { validarTransicion } from "../dominio/ciclo_vida";
+import { requisitoPendiente, validarTransicion } from "../dominio/ciclo_vida";
+import { ESTADOS_CON_REVISORES, REVISORES_POR_TRABAJO } from "../dominio/revisores";
 import type { Persona } from "./identidad.client";
 
 export type Trabajo = {
@@ -11,6 +12,7 @@ export type Trabajo = {
     carrera_id: number;
     periodo: string;
     nrc: string | null;
+    area: string | null;
     estado: string;
     creado_en: string;
     estudiantes: { id: number; nombre: string; correo: string }[];
@@ -53,7 +55,7 @@ export function rolesEnTrabajo(trabajo: Trabajo, usuario: Usuario): string[] {
     return [...roles];
 }
 
-export type Filtros = { estado?: string; titulo?: string; periodo?: string; estudiante?: string; tutor?: string };
+export type Filtros = { estado?: string; titulo?: string; periodo?: string; estudiante?: string; tutor?: string; area?: string };
 
 const contiene = (texto: string, buscado?: string) => !buscado || texto.toLowerCase().includes(buscado.toLowerCase());
 
@@ -66,6 +68,7 @@ export async function listar(usuario: Usuario, filtros: Filtros): Promise<Trabaj
         .filter((t) => rolesEnTrabajo(t, usuario).length > 0)
         .filter((t) => !filtros.estado || t.estado === filtros.estado)
         .filter((t) => !filtros.periodo || t.periodo === filtros.periodo)
+        .filter((t) => !filtros.area || t.area === filtros.area)
         .filter((t) => contiene(t.titulo, filtros.titulo))
         .filter((t) => !filtros.estudiante || t.estudiantes.some((e) => contiene(e.nombre, filtros.estudiante)))
         .filter((t) => !filtros.tutor || t.asignaciones.some((a) => a.rol === "tutor" && contiene(a.docente_nombre, filtros.tutor)));
@@ -76,13 +79,13 @@ function guardarEvento(tx: any, tipo: string, trabajoId: number, actor: Actor, d
     return tx`INSERT INTO outbox (id, tipo, contenido) VALUES (${evento.id}, ${tipo}, ${JSON.stringify(evento)}::jsonb)`;
 }
 
-export type NuevoTrabajo = { titulo: string; periodo: string; nrc?: string };
+export type NuevoTrabajo = { titulo: string; periodo: string; nrc?: string; area: string };
 
 export async function crear(usuario: Usuario, datos: NuevoTrabajo, estudiantes: Persona[], correlacion?: string) {
     const id = await db.begin(async (tx) => {
         const [fila] = await tx`
-            INSERT INTO trabajos (titulo, carrera_id, periodo, nrc)
-            VALUES (${datos.titulo}, ${usuario.carrera_id}, ${datos.periodo}, ${datos.nrc ?? null})
+            INSERT INTO trabajos (titulo, carrera_id, periodo, nrc, area)
+            VALUES (${datos.titulo}, ${usuario.carrera_id}, ${datos.periodo}, ${datos.nrc ?? null}, ${datos.area})
             RETURNING id`;
         for (const e of estudiantes) {
             await tx`INSERT INTO estudiantes_trabajo (trabajo_id, usuario_id, nombre, correo) VALUES (${fila.id}, ${e.id}, ${e.nombre}, ${e.correo})`;
@@ -92,6 +95,7 @@ export async function crear(usuario: Usuario, datos: NuevoTrabajo, estudiantes: 
         await guardarEvento(tx, "trabajo.creado", fila.id, usuario, {
             titulo: datos.titulo,
             carrera_id: usuario.carrera_id,
+            area: datos.area,
             estudiantes: estudiantes.map(({ id, nombre, correo }) => ({ id, nombre, correo })),
         }, correlacion);
         return fila.id as number;
@@ -136,10 +140,68 @@ export async function cambiarEstado(trabajoId: number, hacia: string, roles: str
         if (!fila) throw new ErrorNegocio(404, "Trabajo no encontrado");
         const error = validarTransicion(fila.estado, hacia, roles);
         if (error) throw new ErrorNegocio(409, error);
+        const [{ total }] = await tx`SELECT count(*)::int AS total FROM asignaciones WHERE trabajo_id = ${trabajoId} AND rol = 'revisor' AND vigente = true`;
+        const pendiente = requisitoPendiente(hacia, { revisores: total });
+        if (pendiente) throw new ErrorNegocio(409, pendiente);
         await tx`UPDATE trabajos SET estado = ${hacia} WHERE id = ${trabajoId}`;
         await tx`INSERT INTO transiciones (trabajo_id, desde, hacia, usuario_id, usuario_nombre, motivo)
                  VALUES (${trabajoId}, ${fila.estado}, ${hacia}, ${actor.id}, ${actor.nombre}, ${motivo})`;
         await guardarEvento(tx, "trabajo.estado_cambiado", trabajoId, actor, { desde: fila.estado, hacia, motivo, ...extra }, correlacion);
     });
     return obtener(trabajoId);
+}
+
+export async function cambiarArea(trabajo: Trabajo, area: string, usuario: Usuario, correlacion?: string) {
+    await db.begin(async (tx) => {
+        await tx`UPDATE trabajos SET area = ${area} WHERE id = ${trabajo.id}`;
+        await guardarEvento(tx, "trabajo.area_asignada", trabajo.id, usuario, { anterior: trabajo.area, area }, correlacion);
+    });
+    return obtener(trabajo.id);
+}
+
+// Tesis activas en las que cada docente ya es revisor: sirve para repartir la carga
+export async function cargasDeRevisores(): Promise<Map<number, number>> {
+    const filas = await db`
+        SELECT a.docente_id, count(*)::int AS carga
+        FROM asignaciones a JOIN trabajos t ON t.id = a.trabajo_id
+        WHERE a.rol = 'revisor' AND a.vigente = true AND t.estado NOT IN ('calificado', 'expediente_enviado', 'publicado')
+        GROUP BY a.docente_id`;
+    return new Map(filas.map((f: any) => [f.docente_id, f.carga]));
+}
+
+// Docentes que no pueden revisar el trabajo: sus estudiantes, su tutor y su oponente
+export function excluidosDeRevision(trabajo: Trabajo) {
+    return new Set([
+        ...trabajo.estudiantes.map((e) => e.id),
+        ...trabajo.asignaciones.filter((a) => a.rol !== "revisor").map((a) => a.docente_id),
+    ]);
+}
+
+export async function asignarRevisores(trabajo: Trabajo, revisores: Persona[], segunPropuesta: boolean,
+                                       motivo: string | null, usuario: Usuario, correlacion?: string) {
+    if (!ESTADOS_CON_REVISORES.includes(trabajo.estado)) {
+        throw new ErrorNegocio(409, "Los revisores se asignan cuando el tutor aprueba la versión final");
+    }
+    if (revisores.length !== REVISORES_POR_TRABAJO) {
+        throw new ErrorNegocio(400, `Elija exactamente ${REVISORES_POR_TRABAJO} revisores`);
+    }
+    const excluidos = excluidosDeRevision(trabajo);
+    if (revisores.some((r) => excluidos.has(r.id))) {
+        throw new ErrorNegocio(400, "El tutor, el oponente o un estudiante del trabajo no pueden ser revisores");
+    }
+    await db.begin(async (tx) => {
+        // Los revisores anteriores quedan en el historial como no vigentes
+        await tx`UPDATE asignaciones SET vigente = false WHERE trabajo_id = ${trabajo.id} AND rol = 'revisor' AND vigente = true`;
+        for (const r of revisores) {
+            await tx`INSERT INTO asignaciones (trabajo_id, rol, docente_id, docente_nombre, docente_correo, asignado_por)
+                     VALUES (${trabajo.id}, 'revisor', ${r.id}, ${r.nombre}, ${r.correo}, ${usuario.id})`;
+        }
+        await guardarEvento(tx, "trabajo.revisores_asignados", trabajo.id, usuario, {
+            area: trabajo.area,
+            revisores: revisores.map(({ id, nombre, correo }) => ({ id, nombre, correo })),
+            segun_propuesta: segunPropuesta,
+            motivo,
+        }, correlacion);
+    });
+    return obtener(trabajo.id);
 }

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { http, textoDeError, type Usuario } from '../api/http';
+import { nombreArea, useAreas } from '../api/areas';
 import { ESTADOS, ROLES } from '../api/textos';
 import type { Persona, Trabajo } from '../api/tipos';
 import { useAvisos } from '../componentes/Avisos';
 import { Estado } from '../componentes/Estado';
 import { Modal } from '../componentes/Modal';
+import { PanelRevisores } from '../componentes/PanelRevisores';
 import { Historial } from './Historial';
 import { Revision } from './Revision';
 import { Versiones } from './Versiones';
@@ -25,6 +27,7 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
   const [docentes, setDocentes] = useState<Persona[]>([]);
   const [transicion, setTransicion] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
+  const areas = useAreas();
 
   const cargar = useCallback(() => {
     http.get<Trabajo>(`/trabajos/${id}`).then(setTrabajo).catch((e) => setError(textoDeError(e)));
@@ -64,6 +67,16 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
     }
   };
 
+  const cambiarArea = async (area: string) => {
+    try {
+      await http.put(`/trabajos/${id}/area`, { area });
+      avisar(`Área cambiada a ${nombreArea(areas, area)}`);
+      cargar();
+    } catch (e) {
+      avisar(textoDeError(e), 'error');
+    }
+  };
+
   return (
     <>
       <div className="card">
@@ -86,14 +99,14 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
         </div>
         <div className="card-body">
           <div className="row g-4">
-            <div className="col-md-6 col-xl-3">
+            <div className="col-md-6 col-xl-4">
               <p className="text-muted small mb-1">Estudiantes</p>
               {trabajo.estudiantes.map((e) => <p key={e.id} className="mb-0 f-w-500">{e.nombre}</p>)}
             </div>
-            {['tutor', 'oponente', 'tribunal'].map((rol) => {
+            {['tutor', 'oponente'].map((rol) => {
               const actual = trabajo.asignaciones.find((a) => a.rol === rol);
               return (
-                <div key={rol} className="col-md-6 col-xl-3">
+                <div key={rol} className="col-md-6 col-xl-4">
                   <label className="text-muted small mb-1 d-block" htmlFor={`asignar-${rol}`}>{ROLES[rol]}</label>
                   {esDirector ? (
                     <select id={`asignar-${rol}`} className="form-select form-select-sm" value={actual?.docente_id ?? ''} onChange={(e) => e.target.value && asignar(rol, Number(e.target.value))}>
@@ -104,6 +117,16 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
                 </div>
               );
             })}
+            <div className="col-md-12 col-xl-6">
+              <label className="text-muted small mb-1 d-block" htmlFor="area-trabajo">Área de conocimiento</label>
+              {esDirector ? (
+                <select id="area-trabajo" className="form-select form-select-sm" value={trabajo.area ?? ''} onChange={(e) => e.target.value && cambiarArea(e.target.value)}>
+                  {!trabajo.area && <option value="">Sin área</option>}
+                  {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
+                </select>
+              ) : <p className={`mb-0 ${trabajo.area ? 'f-w-500' : 'text-muted'}`}>{trabajo.area ? nombreArea(areas, trabajo.area) : 'Sin área'}</p>}
+            </div>
+            <PanelRevisores trabajo={trabajo} esDirector={esDirector} alCambiar={cargar} />
           </div>
           <div className="mt-3 d-flex flex-wrap align-items-center gap-2">
             <small className="text-muted">Su rol en este trabajo:</small>

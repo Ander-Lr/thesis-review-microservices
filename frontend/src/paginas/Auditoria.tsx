@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { http, textoDeError } from '../api/http';
 import { fecha } from '../api/textos';
+import { Paginacion, usePaginacion } from '../componentes/Paginacion';
 import { Vacio } from '../componentes/Vacio';
 
 type Registro = { id: number; tipo: string; trabajo_id: number | null; actor: string | null; fecha: string; hash: string };
@@ -9,6 +10,7 @@ export function Auditoria() {
   const [registros, setRegistros] = useState<Registro[]>([]);
   const [trabajo, setTrabajo] = useState('');
   const [error, setError] = useState('');
+  const pagina = usePaginacion(registros, 25);
 
   const cargar = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -42,7 +44,7 @@ export function Auditoria() {
             <table className="table table-hover align-middle mb-0">
               <thead><tr><th>Fecha</th><th>Evento</th><th>Trabajo</th><th>Persona</th><th>Hash</th></tr></thead>
               <tbody>
-                {registros.map((r) => (
+                {pagina.visibles.map((r) => (
                   <tr key={r.id}>
                     <td className="text-nowrap">{fecha(r.fecha)}</td>
                     <td><span className="badge bg-light-primary">{r.tipo}</span></td>
@@ -53,6 +55,7 @@ export function Auditoria() {
                 ))}
               </tbody>
             </table>
+            <Paginacion {...pagina} nombre="registros" />
           </div>
         )}
       </div>

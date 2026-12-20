@@ -16,7 +16,7 @@ export const ROLES: Record<string, string> = {
   docente: 'Docente',
   tutor: 'Tutor',
   oponente: 'Revisor oponente',
-  tribunal: 'Miembro del tribunal',
+  revisor: 'Revisor',
   director_carrera: 'Director de carrera',
   biblioteca: 'Biblioteca',
   administrador: 'Administrador',

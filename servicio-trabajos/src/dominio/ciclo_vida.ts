@@ -1,3 +1,5 @@
+import { REVISORES_POR_TRABAJO } from "./revisores";
+
 // Ciclo de vida del trabajo segun la Figura 1 de los requerimientos
 export const ESTADOS = [
     "perfil_aprobado",
@@ -48,6 +50,14 @@ export function validarTransicion(desde: string, hacia: string, roles: string[])
         return permitidos.includes("sistema")
             ? "Este cambio ocurre solo por el flujo de revisión"
             : `Solo ${permitidos.join(" o ")} puede hacer este cambio`;
+    }
+    return null;
+}
+
+// Requisitos de datos ademas del rol: la sustentacion necesita a sus revisores
+export function requisitoPendiente(hacia: string, contexto: { revisores: number }): string | null {
+    if (hacia === "sustentacion_programada" && contexto.revisores < REVISORES_POR_TRABAJO) {
+        return `Asigne los ${REVISORES_POR_TRABAJO} revisores antes de programar la sustentación`;
     }
     return null;
 }

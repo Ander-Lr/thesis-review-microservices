@@ -136,9 +136,11 @@ Password `Espe2026` for every account. Staff accounts (teachers, directors, libr
 |---|---|
 | atorres@espe.edu.ec | Student |
 | cvcalapucha@espe.edu.ec | Student |
-| cvega@espe.edu.ec | Advisor, and career director in another career |
+| cvega@espe.edu.ec | Advisor |
 | rmora@espe.edu.ec | Opposing reviewer |
-| dsalazar@espe.edu.ec | Career director |
+| dsalazar@espe.edu.ec | Career director (Software) |
+| cacoronel@espe.edu.ec | Career director (Information Technology) |
+| vimartinez1@espe.edu.ec | Department director (Computer Science) and teacher |
 | admin@espe.edu.ec | Administrator |
 
 ### Suggested walkthrough

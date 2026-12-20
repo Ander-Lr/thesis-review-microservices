@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { siguientesEstados, validarTransicion } from "./ciclo_vida";
+import { requisitoPendiente, siguientesEstados, validarTransicion } from "./ciclo_vida";
 
 describe("ciclo de vida del trabajo", () => {
     test("el director inicia el desarrollo", () => {
@@ -21,6 +21,12 @@ describe("ciclo de vida del trabajo", () => {
 
     test("estado destino inexistente", () => {
         expect(validarTransicion("en_desarrollo", "aprobado_por_mi", ["sistema"])).toBe("El estado destino no existe");
+    });
+
+    test("la sustentacion exige los dos revisores", () => {
+        expect(requisitoPendiente("sustentacion_programada", { revisores: 1 })).not.toBeNull();
+        expect(requisitoPendiente("sustentacion_programada", { revisores: 2 })).toBeNull();
+        expect(requisitoPendiente("revision_oponente", { revisores: 0 })).toBeNull();
     });
 
     test("siguientes estados del director en version final", () => {

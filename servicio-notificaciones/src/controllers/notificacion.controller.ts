@@ -27,6 +27,14 @@ async function actualizarParticipantes(evento: Evento) {
         await db`INSERT INTO participantes (trabajo_id, usuario_id, rol, nombre, correo)
                  VALUES (${evento.trabajo_id}, ${d.docente.id}, ${d.rol}, ${d.docente.nombre}, ${d.docente.correo}) ON CONFLICT DO NOTHING`;
     }
+    // Los dos revisores llegan juntos y reemplazan a los anteriores
+    if (evento.tipo === "trabajo.revisores_asignados") {
+        await db`DELETE FROM participantes WHERE trabajo_id = ${evento.trabajo_id} AND rol = 'revisor'`;
+        for (const r of d.revisores ?? []) {
+            await db`INSERT INTO participantes (trabajo_id, usuario_id, rol, nombre, correo)
+                     VALUES (${evento.trabajo_id}, ${r.id}, 'revisor', ${r.nombre}, ${r.correo}) ON CONFLICT DO NOTHING`;
+        }
+    }
 }
 
 export async function procesarEvento(evento: Evento) {

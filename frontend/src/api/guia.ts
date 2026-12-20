@@ -13,7 +13,7 @@ export const GUIAS: Record<string, Guia> = {
     ],
   },
   docente: {
-    titulo: 'Revise los trabajos donde es tutor, oponente o tribunal',
+    titulo: 'Revise los trabajos donde es tutor, oponente o revisor',
     icono: 'ph-chalkboard-teacher',
     pasos: [
       'La tabla muestra solo los trabajos que le asignaron.',
@@ -27,7 +27,9 @@ export const GUIAS: Record<string, Guia> = {
     icono: 'ph-graduation-cap',
     pasos: [
       'Cuando se apruebe un perfil, créelo con el botón "Nuevo trabajo".',
-      'Abra el trabajo y asigne tutor, oponente y tribunal.',
+      'Al crear el trabajo elija su área de conocimiento; el sistema la sugiere según el título.',
+      'Abra el trabajo y asigne tutor y oponente.',
+      'Cuando el tutor apruebe la versión final, acepte o cambie los dos revisores que propone el sistema.',
       'Avance el estado con los botones "Pasar a…"; el sistema solo muestra los pasos permitidos.',
       'Consulte Auditoría para saber quién hizo cada cambio.',
     ],
