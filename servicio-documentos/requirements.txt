@@ -10,7 +10,7 @@ python-multipart
 pika
 python-docx
 reportlab
-pypdf
+pypdf>=6.1,<8
 Pillow
 httpx
 pytest

@@ -44,6 +44,8 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
   if (!trabajo) return <p className="text-muted">Cargando</p>;
 
   const esDirector = trabajo.mis_roles.includes('director_carrera');
+  // Con el acta cerrada el equipo y el área quedan fijos; el servidor también lo impide
+  const equipoEditable = esDirector && !['calificado', 'expediente_enviado', 'publicado'].includes(trabajo.estado);
 
   const cambiarEstado = async (e: FormEvent) => {
     e.preventDefault();
@@ -110,7 +112,7 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
               return (
                 <div key={rol} className="col-md-6 col-xl-4">
                   <label className="text-muted small mb-1 d-block" htmlFor={`asignar-${rol}`}>{ROLES[rol]}</label>
-                  {esDirector ? (
+                  {equipoEditable ? (
                     <select id={`asignar-${rol}`} className="form-select form-select-sm" value={actual?.docente_id ?? ''} onChange={(e) => e.target.value && asignar(rol, Number(e.target.value))}>
                       <option value="">Sin asignar</option>
                       {docentes.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
@@ -121,14 +123,14 @@ export function TrabajoDetalle({ id, usuario }: { id: number; usuario: Usuario }
             })}
             <div className="col-md-12 col-xl-6">
               <label className="text-muted small mb-1 d-block" htmlFor="area-trabajo">Área de conocimiento</label>
-              {esDirector ? (
+              {equipoEditable ? (
                 <select id="area-trabajo" className="form-select form-select-sm" value={trabajo.area ?? ''} onChange={(e) => e.target.value && cambiarArea(e.target.value)}>
                   {!trabajo.area && <option value="">Sin área</option>}
                   {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
                 </select>
               ) : <p className={`mb-0 ${trabajo.area ? 'f-w-500' : 'text-muted'}`}>{trabajo.area ? nombreArea(areas, trabajo.area) : 'Sin área'}</p>}
             </div>
-            <PanelRevisores trabajo={trabajo} esDirector={esDirector} alCambiar={cargar} />
+            <PanelRevisores trabajo={trabajo} esDirector={equipoEditable} alCambiar={cargar} />
           </div>
           <div className="mt-3 d-flex flex-wrap align-items-center gap-2">
             <small className="text-muted">Su rol en este trabajo:</small>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { requisitoPendiente, siguientesEstados, validarTransicion } from "./ciclo_vida";
+import { motivoEquipoFijo, requisitoPendiente, siguientesEstados, validarTransicion } from "./ciclo_vida";
 
 describe("ciclo de vida del trabajo", () => {
     test("el director inicia el desarrollo", () => {
@@ -27,6 +27,13 @@ describe("ciclo de vida del trabajo", () => {
         expect(requisitoPendiente("sustentacion_programada", { revisores: 1 })).not.toBeNull();
         expect(requisitoPendiente("sustentacion_programada", { revisores: 2 })).toBeNull();
         expect(requisitoPendiente("revision_oponente", { revisores: 0 })).toBeNull();
+    });
+
+    test("con el acta cerrada no se cambia el equipo del trabajo", () => {
+        expect(motivoEquipoFijo("sustentacion_programada")).toBeNull();
+        expect(motivoEquipoFijo("calificado")).not.toBeNull();
+        expect(motivoEquipoFijo("expediente_enviado")).not.toBeNull();
+        expect(motivoEquipoFijo("publicado")).not.toBeNull();
     });
 
     test("solo se cierra la calificación con todas las notas", () => {
