@@ -124,7 +124,7 @@ docker compose up -d --build
 |---|---|
 | http://localhost:3090 | Web app |
 | http://localhost:8080 | API Gateway |
-| http://localhost:8080/docs/trabajos | Swagger UI, also `identidad`, `academico`, `documentos`, `revision`, `auditoria` |
+| http://localhost:8080/docs | API documentation (OpenAPI), pick the service in the top bar |
 | http://localhost:8026 | Mailpit inbox for email notifications |
 | http://localhost:15673 | RabbitMQ console |
 

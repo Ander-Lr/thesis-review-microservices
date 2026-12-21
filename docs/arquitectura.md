@@ -75,7 +75,7 @@ Se siguieron los ocho pasos de la unidad.
 5. **Códigos de respuesta**: 200, 201, 202 para la carga asíncrona, 400, 401, 403, 404, 409 para reglas de negocio, 422 para archivos rechazados y 503 cuando falla un servicio.
 6. **Seguridad**: JWT firmado con RS256 más roles por contexto académico.
 7. **Versionamiento**: el gateway permite publicar `/api/v2` en paralelo.
-8. **Documentación OpenAPI**: los contratos de `servicio-trabajos` y `servicio-revision` se escribieron antes del código, en sus archivos `openapi.yaml`. Los servicios FastAPI generan el suyo. En modo desarrollo están en `http://localhost:8080/docs/{servicio}`.
+8. **Documentación OpenAPI**: los contratos de `servicio-trabajos` y `servicio-revision` se escribieron antes del código, en sus archivos `openapi.yaml`. Los servicios FastAPI generan el suyo. En modo desarrollo se ven todos juntos en `http://localhost:8080/docs`, y cada uno por separado en `/docs/{servicio}`.
 
 **GraphQL** se usa donde aporta: la búsqueda de trabajos (RF‑15) en `POST /api/trabajos/graphql`. La pantalla de búsqueda pide solo los campos que muestra la tabla y obtiene estudiantes y tutor en una sola petición, sin sobrecarga ni falta de datos.
 

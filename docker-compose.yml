@@ -219,6 +219,7 @@ services:
     build: ./api-gateway
     environment:
       SERVER_PORT: 8080
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       JWKS_URL: http://servicio-identidad:8000/api/auth/jwks
       IDENTIDAD_URL: http://servicio-identidad:8000
       ACADEMICO_URL: http://servicio-academico:8000
